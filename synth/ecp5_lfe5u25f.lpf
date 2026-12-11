@@ -1,0 +1,23 @@
+// Constraints for systolic_4x4_top on an ECP5 LFE5U-25F, CABGA381 (ADR-0006).
+//
+// This file exists for one reason: to give the timing analyser a real clock to
+// report against. nextpnr defaults to a 12 MHz constraint when none is given,
+// which is met trivially and makes the printed constraint meaningless even
+// though the achieved figure beside it is correct. 100 MHz is a target the
+// design does not meet at any speed grade, so nothing is reported as passing
+// that has not been timed.
+//
+// No pin locations. The design needs 167 pads at DATA_W=16 and no board has
+// been bought (ADR-0006), so every LOCATE here would be a number I made up.
+// nextpnr places the pads itself; synth/pnr.sh passes
+// --lpf-allow-unconstrained, which is what permits that. Pad placement is
+// therefore nextpnr's choice and not reproducible from this file alone.
+//
+// Measured consequence, recorded in ADR-0007: the achieved Fmax is identical at
+// 12, 100 and 150 MHz constraints. The constraint changes what the report
+// claims to want, not what the design does.
+
+BLOCK RESETPATHS;
+BLOCK ASYNCPATHS;
+
+FREQUENCY PORT "clk" 100.000000 MHz;
