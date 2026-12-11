@@ -469,3 +469,207 @@ each place.
 `v0.1` is the `main` commit this promotion produces: the PE, the 4x4 array, the
 readout wrapper, the transform benchmark, the synthesis reports, and CI on the
 cocotb suite. Simulation only.
+
+---
+
+## 2026-11-25 — the Cortex-M4 baseline
+
+The comparison the README had been promising. Same fixed-point transform in C on
+an STM32F411RE, measured with `DWT->CYCCNT`.
+
+| | Cycles/point | Cycles/MAC |
+|---|---|---|
+| Naive C, rolled `k` | 202.0 | 12.63 |
+| Optimised C, unrolled | 90.0 | 5.63 |
+| Array, compute only | 2.50 | |
+| Array, readout-bound steady state | 4.0 | |
+
+36x against optimised C, 22x once readout is counted. Readout is 16 cycles
+against a 10-cycle tile, so a pipelined array is readout-bound rather than
+compute-bound — which makes 2.50 the wrong number to quote for end-to-end
+throughput even though it is the right one for the arithmetic.
+
+### Two measurements I threw away
+
+The first run reported 220.8 cycles/point. The timed region was also building
+the input tiles, with a multiply and a modulo per element, and a modulo on this
+core is a division. 13.8 cycles per multiply-accumulate on a core whose `SMLABB`
+is one cycle was the tell. Inputs are now built before timing, and a pass over
+the same tiles with no transform is timed separately and subtracted.
+
+That got it to 202.0, which is still 12.63 cycles per MAC. Disassembling showed
+why, and it was not a bad compile: gcc does emit `SMLABB`, but the rolled `k`
+loop makes each MAC pay two loads, a compare and a taken branch, and the M4 has
+no branch predictor. Unrolling `k` and hoisting the point's components into
+locals gives 90.0.
+
+Both figures are in the report. Quoting only the naive one would have inflated
+the array's advantage by 2.24x.
+
+### The C is also a second implementation
+
+Both variants agree with `golden/transform_ref.py` bit for bit over 32 tiles:
+realistic data, the full-scale signed corners, the single-term 2^30 corner, and
+random full-range tiles. `bench/mcu/crosscheck.py` runs it.
+
+The Python model was trusted because it is short. Nothing checked it until now.
+
+### Provenance
+
+Not a CI figure — there is no board on the runner, so this is the one number in
+the README that a workflow cannot regenerate.
+[`bench/mcu/reports/f411re_hsi16.txt`](../bench/mcu/reports/f411re_hsi16.txt)
+holds the raw results block, the part, the probe, the clock, the compiler
+version and the flags. `cd bench/mcu && make flash read` reproduces it.
+
+### Independence
+
+`bench/mcu/` carries its own startup, linker script and Makefile. Nothing comes
+from my STM32 project; using an STM32 as a measurement platform is not a
+dependency on that repo.
+
+### One thing that cost a flash attempt
+
+`.results` needs `(NOLOAD)` in the linker script. Without it the section gets a
+load address up in SRAM and `objcopy` pads the flat binary from `0x08000000` to
+`0x2001F018` — a 402 MB `.bin`. Nothing initialises the section now, so `main`
+clears the guard word before measuring.
+
+---
+
+## 2026-11-25 — nextpnr, and an Fmax
+
+The last unmeasured number in the README. `systolic_4x4_top` placed and routed
+on an LFE5U-25F, CABGA381.
+
+| Speed grade | DATA_W=8 | DATA_W=16 |
+|---|---|---|
+| 6 | 87.56 MHz | 83.68 MHz |
+| 7 | 96.00 MHz | 89.29 MHz |
+| 8 | 112.99 MHz | 107.26 MHz |
+
+`synth/pnr.sh` regenerates all six reports. It routes the wrapper, not the bare
+array: 644 port bits places on nothing, so Fmax has only ever been a property of
+the design with its readout.
+
+### 16 bits costs 4.4%
+
+Against 170% of an HX8K's LUTs on iCE40. The DSP block absorbs the width, which
+is what ADR-0006 predicted when it picked ECP5 on cell counts alone.
+
+### Pin-bound, not logic-bound
+
+At DATA_W=16: 6.7% of the logic, 5.8% of the registers, 57% of the
+multipliers — and **84.8% of the I/O**, 167 of 197. The fabric is nearly empty
+and the package is nearly full.
+
+That inverts what I expected to worry about. Fitting a larger array on this part
+is not the constraint; getting data in and out of it is. ADR-0005's shift-chain
+readout is the only reason this fits a package at all, and it was chosen for
+verification reasons rather than this one.
+
+### The critical path, and what I got wrong
+
+11.951 ns, from a PE's accumulator through its `MULT18X18D` and back.
+
+    logic      5.976 ns   50.0%
+    routing    5.450 ns   45.6%
+    clk-to-q   0.525 ns    4.4%
+
+I had written that the carry chain into a 32-bit accumulator would be where the
+path went. The multiplier is indeed the largest single term at 3.927 ns, but the
+carry chain is only 0.923 ns over 13 steps, and routing is 45.6% — nearly all of
+logic. Routing that heavy is a placement artifact rather than a property of the
+design, so a floorplan or another seed may move it.
+
+If Fmax ever needs to be higher: the product is combinational into the
+accumulator, so registering it pipelines the term that dominates. That costs a
+cycle of latency per PE and changes the skew the dataflow relies on, so it is
+not free, and at 83.68 MHz it is not needed.
+
+### Wall-clock, finally
+
+Array at DATA_W=16, speed grade 6, against the M4 at the F411RE's maximum:
+
+    Cortex-M4, 90 cycles/point @ 100 MHz     1.11 Mpoint/s
+    array, readout-bound, 4.0 @ 83.68 MHz   20.9 Mpoint/s   18.8x
+    array, compute only,  2.50 @ 83.68 MHz  33.5 Mpoint/s   30.1x
+
+The array is clocked **slower** than the MCU, 83.68 against 100 MHz. The whole
+advantage is work per cycle.
+
+Two things that make 18.8x the honest figure rather than a floor. The MCU number
+scales a cycle count measured at 16 MHz and zero flash wait states up to
+100 MHz, where the F411 needs three and would lean on the ART accelerator to
+hold 90 cycles/point — generous to the MCU. And nothing here has run on an
+FPGA; these are post-route estimates.
+
+---
+
+## 2026-12-11: a constraint file, and how much of the Fmax is luck
+
+Two loose ends from the nextpnr entry above, both now measured. ADR-0007.
+
+### There was no constraint file
+
+`synth/pnr.sh` passed no `--lpf` and no `--freq`, so nextpnr used its 12 MHz
+default and the reports said so. The achieved figure was always a real
+post-route result, but "constraint 12 MHz" beside an 83.68 MHz Fmax reads like
+a router that stopped trying.
+
+It did not. Same netlist, same default placement, DATA_W=16, speed grade 6:
+
+    constraint  12 MHz    achieved 83.68 MHz
+    constraint 100 MHz    achieved 83.68 MHz
+    constraint 150 MHz    achieved 83.68 MHz
+
+Identical to the hundredth of a MHz. So every number in the entry above stands
+unchanged, and the question is answered rather than merely unasked.
+
+`synth/ecp5_lfe5u25f.lpf` now constrains the clock to 100 MHz, which this
+design misses at all three speed grades, so nothing is printed as meeting a
+target that was not timed. It locates no pins. 167 pads and no board means
+every `LOCATE` would be a ball name I made up, so nextpnr places them and
+`--lpf-allow-unconstrained` is what lets it. Pad placement is therefore not
+reproducible from the file, which is the honest cost of not owning a board.
+
+### I was right that the placement was an artifact, and wrong about the default
+
+I wrote above that heavy routing "is a placement artifact rather than a property
+of the design, so a floorplan or another seed may move it." It does. Speed grade
+6, 100 MHz constraint, varying only the seed:
+
+    seed       DATA_W=8   DATA_W=16
+    default       87.56       83.68
+    0             92.14       89.89
+    1             89.02       90.04
+    2             81.49       90.00
+    3             91.68       90.79
+
+At DATA_W=16 the figure I have been quoting is the **lowest of the five**, with
+the other four between 89.89 and 90.79, about 7 to 8% higher. The design places
+around 84 to 91 MHz at this grade and the README quotes the bottom of it.
+
+Two things I did not expect. The 8-bit configuration is far more
+placement-sensitive than the 16-bit one, 81.49 to 92.14 against a 0.9 MHz
+cluster, even though synthesis separates the two by a single LUT4. And passing
+no `--seed` is not the same as passing `--seed 0`: 83.68 against 89.89. I had
+assumed it was, so the reports now state which one they used.
+
+I am keeping the default-placement figure. It is what the README, ADR-0006 and
+the entry above already quote, it is what the script reproduces with no
+arguments, and it is the conservative end. Quoting 90.79 because it was the best
+of five seeds would be picking a number for being flattering.
+
+The useful consequence is a noise floor: any later change that claims to improve
+Fmax has to beat a 7 to 8% placement spread before the claim means anything.
+
+### One invocation
+
+`synth/run.sh` now runs both stages, synthesis cell counts and place and route,
+and its header no longer says nextpnr has not run. `SKIP_PNR=1` gets the fast
+path back. The two stages disagree on cell counts by design: 515 LUT4 plus 256
+CCU2C of bare array against 1,622 TRELLIS_COMB of packed wrapper on a part.
+ADR-0007 has the table and the three reasons.
+
+Still nothing on hardware.
