@@ -1,8 +1,9 @@
 # systolic-array
 
-A parameterized 4x4 systolic array in SystemVerilog, verified with cocotb and
-synthesized with Yosys. Place and route with nextpnr has not run yet. v1 is
-simulation only; no hardware bring-up until summer 2027.
+A parameterized 4x4 systolic array in SystemVerilog, verified with cocotb,
+synthesized with Yosys and placed and routed with nextpnr for an ECP5. v1 is
+simulation only; nothing has run on an FPGA, and no hardware bring-up until
+summer 2027.
 
 The 4x4 shape is deliberate. Point cloud transforms are 4x4 homogeneous matrix
 multiplies, so the array maps onto a real workload rather than an arbitrary
@@ -16,7 +17,7 @@ silicon.
 | `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper) |
 | `tb/` | cocotb testbenches per block, `sim.mk`, Linux tool shims |
 | `golden/` | NumPy reference models |
-| `synth/` | `run.sh` (Yosys, both targets, both widths) and the committed cell-count reports |
+| `synth/` | `run.sh` (Yosys cell counts, then place and route), `pnr.sh`, the ECP5 constraint file, and the committed reports |
 | `docs/` | `BUILD_LOG.md`, architecture decision records |
 
 ## Design
@@ -74,7 +75,7 @@ Both run against the same RTL:
 
 | Benchmark | Cycles/tile | Throughput | Accuracy | MCU baseline |
 |---|---|---|---|---|
-| 4x4 transform, `DATA_W=16` | 10 (4 points) | 2.50 cycles/point | 4.54 mm max, 1.50 mm rms | not yet measured |
+| 4x4 transform, `DATA_W=16` | 10 (4 points) | 2.50 cycles/point | 4.54 mm max, 1.50 mm rms | 90.0 cycles/point |
 | Linear filter (im2col) | not yet measured | not yet measured | not yet measured | not yet measured |
 
 Tile cycles include fill and drain and exclude the 16-cycle readout. Accuracy is
@@ -90,13 +91,36 @@ count over 1024 points.
 
 The baseline is the same transform in C on a Cortex-M4 (STM32F411RE), which is
 the class of processor this array would offload. Cycles per point is the
-architectural comparison; wall-clock depends on Fmax, which `nextpnr` has not
-measured yet.
+architectural comparison; the wall-clock conversion is under
+[Wall-clock](#wall-clock) below, now that there is an Fmax.
+
+| | Cycles/point | Cycles/MAC | vs array |
+|---|---|---|---|
+| Naive C, rolled `k` loop | 202.0 | 12.63 | 81x |
+| Optimised C, unrolled | 90.0 | 5.63 | **36x** |
+| Array, compute only | 2.50 | | |
+| Array, steady state with readout | 4.0 | | 22x |
+
+36x against optimised C is the figure I stand behind; against the naive C it
+would be 81x, which flatters the array. Readout is 16 cycles against a 10-cycle
+tile, so a pipelined array is readout-bound at 4.0 cycles/point rather than
+2.50 — `read_start` snapshots the accumulators so the next tile overlaps
+(ADR-0005). On that basis it is 22x.
+
+Unlike the rows above, this one is **not** a CI figure: there is no board on the
+runner. It is a board run recorded in
+[`bench/mcu/reports/f411re_hsi16.txt`](bench/mcu/reports/f411re_hsi16.txt) with
+the raw results block, the toolchain, and the flags, reproducible with
+`cd bench/mcu && make flash read`.
+
+The C is also a second implementation of the fixed-point format, held to
+`golden/transform_ref.py` bit-for-bit over realistic tiles and the signed
+corners (`.venv/bin/python bench/mcu/crosscheck.py`). The Python model was
+trusted for being short; now something checks it.
 
 ### Synthesis
 
-Yosys only so far; `nextpnr` has not run, so Fmax is unmeasured. Measured on
-`systolic_4x4` with `ACC_W=32`:
+Measured on `systolic_4x4` with `ACC_W=32`:
 
 | Target | `DATA_W=8` | `DATA_W=16` | Hard multipliers |
 |---|---|---|---|
@@ -109,7 +133,73 @@ The target is ECP5 ([ADR-0006](docs/decisions/ADR-0006-synthesis-target.md)).
 
 Each cell of that table is a Yosys `stat` report in
 [`synth/reports/`](synth/reports/), one file per target and width, and
-`synth/run.sh` regenerates all four.
+`synth/run.sh` regenerates all four, then runs place and route below.
+
+### Place and route
+
+`systolic_4x4_top` on an LFE5U-25F, CABGA381. The bare array cannot be routed —
+644 port bits — so Fmax belongs to the wrapper with its shift-chain readout
+(ADR-0005).
+
+| Speed grade | `DATA_W=8` | `DATA_W=16` |
+|---|---|---|
+| 6 | 87.56 MHz | **83.68 MHz** |
+| 7 | 96.00 MHz | 89.29 MHz |
+| 8 | 112.99 MHz | 107.26 MHz |
+
+Widening to 16 bits costs 4.4% of Fmax, because the DSP block absorbs it. At
+`DATA_W=16`, speed grade 6:
+
+| Resource | Used | Available | |
+|---|---|---|---|
+| MULT18X18D | 16 | 28 | 57.1% |
+| TRELLIS_COMB | 1,622 | 24,288 | 6.7% |
+| TRELLIS_FF | 1,413 | 24,288 | 5.8% |
+| TRELLIS_IO | **167** | 197 | **84.8%** |
+
+**The design is pin-bound, not logic-bound.** It uses 6.7% of the logic and 85%
+of the I/O. Anything that widens the interface hits the package before it hits
+the fabric.
+
+The 11.951 ns critical path runs from a PE's accumulator through its
+`MULT18X18D` and back: 50.0% logic, 45.6% routing, with the multiplier alone
+3.927 ns and the carry chain only 0.923 ns over 13 steps. The product is
+combinational into the accumulator, so registering it would pipeline the one
+term that dominates — at the cost of a cycle of latency per PE
+([ADR-0006](docs/decisions/ADR-0006-synthesis-target.md)).
+
+`synth/pnr.sh` regenerates all six reports, and `synth/run.sh` runs both
+stages in one invocation.
+
+Timing is against `synth/ecp5_lfe5u25f.lpf`, which constrains the clock to
+100 MHz and locates no pins. Two qualifications on the 83.68 MHz figure, both
+measured in [ADR-0007](docs/decisions/ADR-0007-pnr-constraints.md). The
+constraint does not change it: 12, 100 and 150 MHz all give 83.68. The
+placement does. Across five placement seeds at speed grade 6 this design lands
+between 83.68 and 90.79 MHz at `DATA_W=16`, and **the figure quoted here is the
+lowest of them**, so it is the conservative end of a 7 to 8% spread rather than
+the best run. The sweep is in `synth/reports/pnr_ecp5_seed_sweep.txt`.
+
+### Wall-clock
+
+With an Fmax the cycle comparison can be converted. Array at `DATA_W=16`, speed
+grade 6, against the Cortex-M4 at the F411RE's maximum 100 MHz:
+
+| | Throughput | vs MCU |
+|---|---|---|
+| Cortex-M4, 90 cycles/point @ 100 MHz | 1.11 Mpoint/s | |
+| Array, readout-bound, 4.0 cycles/point @ 83.68 MHz | 20.9 Mpoint/s | **18.8x** |
+| Array, compute only, 2.50 cycles/point @ 83.68 MHz | 33.5 Mpoint/s | 30.1x |
+
+Worth being clear about where that comes from: **the array is clocked slower
+than the MCU**, 83.68 MHz against 100 MHz. The advantage is entirely work per
+cycle, not clock speed.
+
+Two caveats. The MCU figure scales a cycle count measured at 16 MHz with zero
+flash wait states up to 100 MHz, where the F411 needs three and would depend on
+the ART accelerator to sustain it — so 1.11 Mpoint/s is generous to the MCU.
+And nothing here has run on an FPGA; these are nextpnr's post-route timing
+estimates, not measurements on a board.
 
 ## Setup
 
@@ -119,7 +209,8 @@ Toolchain versions and the macOS and Linux traps are in
 ```bash
 source env.sh          # venv ahead of OSS CAD Suite, platform-correct ICARUS_BIN_DIR
 cd tb/array && make    # or tb/pe, tb/top, tb/transform
-bash synth/run.sh      # from the repo root: Yosys cell counts into synth/reports/
+bash synth/run.sh      # from the repo root: cell counts, then place and route
+SKIP_PNR=1 bash synth/run.sh   # cell counts only, seconds rather than minutes
 ```
 
 ## Branch flow

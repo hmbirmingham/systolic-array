@@ -14,6 +14,7 @@ expect me to have taken.
 | [ADR-0004](ADR-0004-tile-control.md) | Zero-padded feed and a single broadcast clear | accepted, PR 6 |
 | [ADR-0005](ADR-0005-readout.md) | Flat accumulators, shift-chain readout in a wrapper | accepted, PR 6 |
 | [ADR-0006](ADR-0006-synthesis-target.md) | ECP5 as the v1 synthesis target | accepted, PR 6 |
+| [ADR-0007](ADR-0007-pnr-constraints.md) | Clock constraint for place and route, and what the Fmax is worth | accepted, PR 15 |
 
 A gap in the numbering means a planned ADR isn't written yet, not that one was
 removed.
