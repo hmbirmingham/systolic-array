@@ -94,6 +94,10 @@ logic's 50.0%** — nearly as large as all the logic, which I had not expected.
 Routing that heavy is a placement artifact, so a floorplan or a different seed
 may move it.
 
+*Measured since, in ADR-0007: a different seed does move it. At DATA_W=16 this
+figure is the lowest of five placements, the other four landing between 89.89
+and 90.79 MHz. It remains the quoted figure as the conservative one.*
+
 **The real surprise is the pin budget.** At DATA_W=16 the design uses 6.7% of
 the logic and **84.8% of the I/O** (167 of 197). It is pin-bound, not
 logic-bound. That retires any worry about fitting a larger array on this part

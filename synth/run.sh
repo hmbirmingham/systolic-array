@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
-# Yosys cell counts for systolic_4x4 on iCE40 and ECP5, at DATA_W=8 and 16 with
-# ACC_W=32. Writes one `stat` report per configuration into synth/reports/.
+# Regenerates every committed report in synth/reports/.
 #
-# Synthesis only. nextpnr has not run, so nothing here is placed, routed or
-# timed, and there is no Fmax.
+# Two stages, because they answer different questions:
+#
+#   1. Yosys cell counts for systolic_4x4 on iCE40 and ECP5, at DATA_W=8 and 16
+#      with ACC_W=32. Synthesis only: not placed, not routed, not timed, and no
+#      Fmax. These are the four ice40_*/ecp5_* reports and the figures ADR-0006
+#      decided the target on.
+#
+#   2. synth/pnr.sh, which places, routes and times systolic_4x4_top on an ECP5
+#      LFE5U-25F and does produce an Fmax (ADR-0006 amendment, ADR-0007).
+#
+# The two disagree on cell counts and are meant to. Stage 1 counts cells in the
+# bare array; stage 2 reports post-route utilisation of the array plus its
+# readout wrapper on a specific part. Neither number replaces the other.
 #
 #   source env.sh && bash synth/run.sh
+#
+# SKIP_PNR=1 runs stage 1 only, which takes seconds rather than minutes.
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -25,3 +37,11 @@ for target in ice40 ecp5; do
     echo "${name}: synth/reports/${name}.txt"
   done
 done
+
+if [ "${SKIP_PNR:-0}" = "1" ]; then
+  echo "SKIP_PNR=1 set; skipping place-and-route. Fmax reports not regenerated."
+else
+  echo
+  echo "--- place-and-route (synth/pnr.sh) ---"
+  bash "$(dirname "${BASH_SOURCE[0]}")/pnr.sh"
+fi

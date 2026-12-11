@@ -3,8 +3,11 @@ nextpnr-ecp5 place-and-route report
 top        systolic_4x4_top
 DATA_W     16   ACC_W 32
 device     LFE5U-25F  package CABGA381  speed grade 6
+constraint 100 MHz   (synth/ecp5_lfe5u25f.lpf)
+seed       nextpnr default, no --seed passed
+           (--seed 0 is a different placement; see pnr_ecp5_seed_sweep.txt)
 
-Fmax       83.68 MHz   (constraint 12 MHz, nextpnr default)
+Fmax       83.68 MHz
 
 Utilisation
 -----------
