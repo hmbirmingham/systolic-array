@@ -17,7 +17,7 @@ silicon.
 | `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper) |
 | `tb/` | cocotb testbenches per block, `sim.mk`, Linux tool shims |
 | `golden/` | NumPy reference models |
-| `synth/` | `run.sh` (Yosys, both targets, both widths) and the committed cell-count reports |
+| `synth/` | `run.sh` (Yosys cell counts, then place and route), `pnr.sh`, the ECP5 constraint file, and the committed reports |
 | `docs/` | `BUILD_LOG.md`, architecture decision records |
 
 ## Design
@@ -133,7 +133,7 @@ The target is ECP5 ([ADR-0006](docs/decisions/ADR-0006-synthesis-target.md)).
 
 Each cell of that table is a Yosys `stat` report in
 [`synth/reports/`](synth/reports/), one file per target and width, and
-`synth/run.sh` regenerates all four.
+`synth/run.sh` regenerates all four, then runs place and route below.
 
 ### Place and route
 
@@ -168,7 +168,17 @@ combinational into the accumulator, so registering it would pipeline the one
 term that dominates — at the cost of a cycle of latency per PE
 ([ADR-0006](docs/decisions/ADR-0006-synthesis-target.md)).
 
-`synth/pnr.sh` regenerates all six reports.
+`synth/pnr.sh` regenerates all six reports, and `synth/run.sh` runs both
+stages in one invocation.
+
+Timing is against `synth/ecp5_lfe5u25f.lpf`, which constrains the clock to
+100 MHz and locates no pins. Two qualifications on the 83.68 MHz figure, both
+measured in [ADR-0007](docs/decisions/ADR-0007-pnr-constraints.md). The
+constraint does not change it: 12, 100 and 150 MHz all give 83.68. The
+placement does. Across five placement seeds at speed grade 6 this design lands
+between 83.68 and 90.79 MHz at `DATA_W=16`, and **the figure quoted here is the
+lowest of them**, so it is the conservative end of a 7 to 8% spread rather than
+the best run. The sweep is in `synth/reports/pnr_ecp5_seed_sweep.txt`.
 
 ### Wall-clock
 
@@ -199,7 +209,8 @@ Toolchain versions and the macOS and Linux traps are in
 ```bash
 source env.sh          # venv ahead of OSS CAD Suite, platform-correct ICARUS_BIN_DIR
 cd tb/array && make    # or tb/pe, tb/top, tb/transform
-bash synth/run.sh      # from the repo root: Yosys cell counts into synth/reports/
+bash synth/run.sh      # from the repo root: cell counts, then place and route
+SKIP_PNR=1 bash synth/run.sh   # cell counts only, seconds rather than minutes
 ```
 
 ## Branch flow
