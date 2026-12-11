@@ -603,3 +603,73 @@ scales a cycle count measured at 16 MHz and zero flash wait states up to
 100 MHz, where the F411 needs three and would lean on the ART accelerator to
 hold 90 cycles/point — generous to the MCU. And nothing here has run on an
 FPGA; these are post-route estimates.
+
+---
+
+## 2026-12-11: a constraint file, and how much of the Fmax is luck
+
+Two loose ends from the nextpnr entry above, both now measured. ADR-0007.
+
+### There was no constraint file
+
+`synth/pnr.sh` passed no `--lpf` and no `--freq`, so nextpnr used its 12 MHz
+default and the reports said so. The achieved figure was always a real
+post-route result, but "constraint 12 MHz" beside an 83.68 MHz Fmax reads like
+a router that stopped trying.
+
+It did not. Same netlist, same default placement, DATA_W=16, speed grade 6:
+
+    constraint  12 MHz    achieved 83.68 MHz
+    constraint 100 MHz    achieved 83.68 MHz
+    constraint 150 MHz    achieved 83.68 MHz
+
+Identical to the hundredth of a MHz. So every number in the entry above stands
+unchanged, and the question is answered rather than merely unasked.
+
+`synth/ecp5_lfe5u25f.lpf` now constrains the clock to 100 MHz, which this
+design misses at all three speed grades, so nothing is printed as meeting a
+target that was not timed. It locates no pins. 167 pads and no board means
+every `LOCATE` would be a ball name I made up, so nextpnr places them and
+`--lpf-allow-unconstrained` is what lets it. Pad placement is therefore not
+reproducible from the file, which is the honest cost of not owning a board.
+
+### I was right that the placement was an artifact, and wrong about the default
+
+I wrote above that heavy routing "is a placement artifact rather than a property
+of the design, so a floorplan or another seed may move it." It does. Speed grade
+6, 100 MHz constraint, varying only the seed:
+
+    seed       DATA_W=8   DATA_W=16
+    default       87.56       83.68
+    0             92.14       89.89
+    1             89.02       90.04
+    2             81.49       90.00
+    3             91.68       90.79
+
+At DATA_W=16 the figure I have been quoting is the **lowest of the five**, with
+the other four between 89.89 and 90.79, about 7 to 8% higher. The design places
+around 84 to 91 MHz at this grade and the README quotes the bottom of it.
+
+Two things I did not expect. The 8-bit configuration is far more
+placement-sensitive than the 16-bit one, 81.49 to 92.14 against a 0.9 MHz
+cluster, even though synthesis separates the two by a single LUT4. And passing
+no `--seed` is not the same as passing `--seed 0`: 83.68 against 89.89. I had
+assumed it was, so the reports now state which one they used.
+
+I am keeping the default-placement figure. It is what the README, ADR-0006 and
+the entry above already quote, it is what the script reproduces with no
+arguments, and it is the conservative end. Quoting 90.79 because it was the best
+of five seeds would be picking a number for being flattering.
+
+The useful consequence is a noise floor: any later change that claims to improve
+Fmax has to beat a 7 to 8% placement spread before the claim means anything.
+
+### One invocation
+
+`synth/run.sh` now runs both stages, synthesis cell counts and place and route,
+and its header no longer says nextpnr has not run. `SKIP_PNR=1` gets the fast
+path back. The two stages disagree on cell counts by design: 515 LUT4 plus 256
+CCU2C of bare array against 1,622 TRELLIS_COMB of packed wrapper on a part.
+ADR-0007 has the table and the three reasons.
+
+Still nothing on hardware.
