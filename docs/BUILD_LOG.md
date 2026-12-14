@@ -673,3 +673,46 @@ CCU2C of bare array against 1,622 TRELLIS_COMB of packed wrapper on a part.
 ADR-0007 has the table and the three reasons.
 
 Still nothing on hardware.
+
+## 2026-12-13: does one depth frame make a mesh
+
+`explore/mesh` is an open experiment, three Python scripts and a log. It asks
+whether the Q1.14 / Q7.8 format from ADR-0002 is accurate enough to build a
+triangle mesh from one depth frame, and what hardware the array would need
+around it. The scene is a made-up room, so the true depth is known. No RTL
+changed.
+
+### The format is accurate enough
+
+Worst coordinate error is 2.54 mm at 160x120, against a derived bound of
+5.63 mm. The accumulator uses 25 of its 31 magnitude bits.
+
+### What broke
+
+Joining every neighboring point smeared the table, chair and ball into the wall
+behind them. The mesh now skips a square whose depth jumps by more than 10% or
+6 cm, whichever is larger. At 80x60 that dropped none of the 4,287 squares that
+sit on one surface.
+
+Noise broke the small objects. At 80x60 with 2% noise, 16.6% of good surface
+turned into holes. A 3x3 median brought that to 3.5%, and raised the share of
+real gaps wrongly joined from 6.0% to 25.1%.
+
+### What I had to decide
+
+The mesh comes before obstacle detection. Without a picture, a wrong obstacle
+could be bad depth, bad points or a bad rule, and I could not tell which.
+
+I started out leaning to 80x60 because it is a quarter of the drawing work. With
+the median on and 2% noise, 47% of the table top survived at 80x60 and 88% at
+160x120, so I now lean to 160x120. That stays a leaning until I know how fast the
+display can draw about 37,000 triangles.
+
+Averaging four frames also cut the noise. I left it out because it should smear
+when anything moves, which I have not tested.
+
+### Not covered
+
+The noise levels are my assumptions, not sensor measurements. The points come
+from `golden/transform_ref.py`, not the RTL. The median's hardware cost is an
+estimate, not a synthesis result. Nothing here has run on an FPGA.
