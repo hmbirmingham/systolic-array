@@ -58,3 +58,35 @@ percent of each object's squares that are kept AND within 10 cm of the true dept
  160x120    4%    median    1.6   22.2   38.2  50.6         77          55               78          55    63
  160x120    4% median x2    1.2   25.8   30.6  36.8         82          59               84          59    74
 
+
+== lidar_mesh.py
+frame 2877.116: 0.62 to 2.17 m, pose 16 ms away
+256x192: 49152 points, 95828 of 97410 triangles kept, number format error max 2.76 mm (bound 3.04 mm), accumulator 24 of 31 bits
+160x120: 19200 points, 36750 of 37842 triangles kept, number format error max 2.75 mm (bound 3.04 mm), accumulator 24 of 31 bits
+80x60: 4800 points, 8706 of 9322 triangles kept, number format error max 2.65 mm (bound 3.04 mm), accumulator 24 of 31 bits
+
+point format at 160x120: reach, step, triangle tilt from rounding (median, 90%)
+  Q7.8     128 m   3.91 mm    8.0 deg   22.8 deg
+  Q6.9      64 m   1.95 mm    4.2 deg   10.8 deg
+  Q5.10     32 m   0.98 mm    1.8 deg    4.7 deg
+  Q4.11     16 m   0.49 mm    1.0 deg    2.4 deg
+
+against the laser scanner, 115 frames, 4888671 readings, 0.30 to 3.12 m
+  confidence   share   median error   90% within   average offset (median)
+  all        100.0%      17.0 mm      34.0 mm     -16.0 mm
+  high        95.9%      17.0 mm      32.0 mm     -16.0 mm
+  medium       3.4%      26.0 mm     141.0 mm     -15.0 mm
+  low          0.7%      37.0 mm     193.0 mm     -17.0 mm
+  squares the laser keeps but the lidar drops: 0.34% of 4656156
+  gaps the laser sees with no lidar gap within one cell, 256x192: 57.8% of 29618
+  gaps the laser sees with no lidar gap within one cell, 160x120: 47.5% of 20405
+  gaps the laser sees with no lidar gap within one cell, 80x60: 30.0% of 10820
+  cell-to-cell noise, median frame: 0.062% of depth
+  missing readings: 0.00%
+  median error per frame: 9.0 to 28.0 mm, this frame 24.0 mm
+
+== lidar_fpga.py
+160x120 frame, 19200 points in 4800 tiles, 38.5 s over serial
+points from the board that differ from the reference: 0
+largest error against floating point: 0.73 mm
+mesh: 36750 triangles, picture identical to the one from the Mac's points: True

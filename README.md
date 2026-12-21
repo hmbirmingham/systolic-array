@@ -214,6 +214,7 @@ operands over USB serial and compares every result with the golden model.
 | 300 tiles, sent 3 at a time | all bit-exact |
 | 4x4 transform, 256 points within 8 m | bit-exact, 2.65 mm worst error (bound 9.37 mm) |
 | Request with one bit flipped | refused |
+| One real lidar frame, 19,200 points in Q5.10 | all bit-exact ([`explore/mesh`](explore/mesh/README.md)) |
 
 This shows the arithmetic is right on the chip. It does not measure speed: 83 to
 125 tiles per second is the serial link. Like the MCU baseline, it is a board run
@@ -223,6 +224,8 @@ and not a CI figure. With the board plugged in:
 bash boards/ulx3s/array_uart.sh --load   # SRAM only, gone at power-off
 .venv/bin/python boards/ulx3s/array_check.py
 ```
+
+`array_check.py` runs every row but the last.
 
 ## Setup
 

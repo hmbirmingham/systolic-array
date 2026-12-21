@@ -884,3 +884,50 @@ The speed of the array on the board. 83 and 125 tiles/s measure the serial link.
 The 10 cycles per tile is still a simulation figure. The Fmax is a nextpnr
 estimate, and I have only run the design at 25 MHz. One board, one session, and
 CI has no board, so the check is run by hand.
+
+## 2026-12-21: a real lidar frame through the FPGA
+
+I sent one real lidar frame through the array on the ULX3S and built a mesh from
+what came back. All 19,200 points matched the reference bit for bit.
+
+The frame is a bathroom from Apple's ARKitScenes, recorded with an iPad Pro's
+lidar and cut down from 256x192 to 160x120. The Mac turns depth into points, the
+board does the 4x4 transform, and the Mac draws the mesh. The code and pictures
+are in [`explore/mesh`](../explore/mesh/README.md).
+
+### What I measured
+
+    points that differ from the reference    0 of 19,200
+    largest rounding error, Q5.10            0.73 mm
+    triangles in the mesh                    36,750
+    time for the frame                       38.5 s
+
+Before using the board I compared the lidar with a laser scanner over 115 frames.
+The median error is 17 mm and 90% of readings are within 34 mm.
+
+### What broke
+
+The walls came out rippled. I expected sensor noise, and it was my number format.
+Q7.8 stores a point in 3.9 mm steps, which tilts the triangles by a median of 8.0
+degrees at this grid size. Q5.10 brings that to 1.8. The made-up room did not show
+me this, because I was looking at position error, and 2.75 mm looked fine.
+
+My first count of missed edges was wrong. It said the lidar mesh joined 78.5% of
+the gaps the laser scanner sees, but it counted an edge one cell out of place as
+missed. Allowing one cell gives 57.8% at 256x192 and 47.5% at 160x120.
+
+### What I had to decide
+
+Points move to Q5.10 for room-sized scenes. They reach 32 m instead of 128 m, and
+the RTL does not change. ADR-0002 and the published benchmark stay at Q7.8, where
+the cloud extends to 64 m.
+
+The scan is not in the repo. It is Apple's data, so git ignores it and the README
+says where to get it.
+
+### Not covered
+
+One frame of one room. Apple processes this depth before saving it, so a bare
+sensor may be noisier. The lidar reads about 16 mm short and I do not know why.
+The 38.5 s is the serial link, not the array, whose speed on the board is still
+unmeasured.
