@@ -93,7 +93,8 @@ def triangles(depth_mm, gap_rule=True):
     return np.concatenate([np.stack([a, cc, b], 1), np.stack([b, cc, dd], 1)]), ok
 
 
-def draw(P, tri, size=(1024, 600), eye=(1.5, 2.15, -0.5), at=(-.1, .6, 3.2), wire=False):
+def draw(P, tri, size=(1024, 600), eye=(1.5, 2.15, -0.5), at=(-.1, .6, 3.2), wire=False,
+         tint=(1.5, 5.0)):
     """Plain z-buffered flat shading, at the display's own resolution."""
     W, H = size
     eye, at = np.array(eye), np.array(at)
@@ -128,7 +129,7 @@ def draw(P, tri, size=(1024, 600), eye=(1.5, 2.15, -0.5), at=(-.1, .6, 3.2), wir
         inv = l0*iz[0] + l1*iz[1] + l2*iz[2]
         win = buf[y0:y1+1, x0:x1+1]
         m = (l0 >= -1e-6) & (l1 >= -1e-6) & (l2 >= -1e-6) & (inv > win)
-        mix = np.clip((P[t, 2].mean() - 1.5) / 3.5, 0, 1)
+        mix = np.clip((P[t, 2].mean() - tint[0]) / (tint[1] - tint[0]), 0, 1)
         col = (near * (1 - mix) + far * mix) * sh
         win[m] = inv[m]
         img[y0:y1+1, x0:x1+1][m] = col.astype(np.uint8)
