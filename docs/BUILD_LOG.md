@@ -716,3 +716,46 @@ when anything moves, which I have not tested.
 The noise levels are my assumptions, not sensor measurements. The points come
 from `golden/transform_ref.py`, not the RTL. The median's hardware cost is an
 estimate, not a synthesis result. Nothing here has run on an FPGA.
+
+## 2026-12-21: the board arrives, and an LED blinks
+
+A ULX3S v3.0.8 with an LFE5U-85F. This is the first time anything from this repo
+has run on an FPGA. It is a blink, not the array.
+
+### What I measured
+
+`openFPGALoader -b ulx3s --detect` returns IDCODE `0x41113043`, model LFE5U-85.
+I ran that before building anything, so a later failure would not leave me
+guessing about the cable or the chip.
+
+`boards/ulx3s/blink.sv` divides the 25 MHz clock to turn one LED on for a second
+and off for a second. It built, loaded into SRAM without an error, and the LED
+blinks. I checked that by eye and have not timed it.
+
+    TRELLIS_FF       26 / 83640
+    TRELLIS_COMB     51 / 83640
+    Fmax estimate    225.17 MHz, against a 25 MHz clock
+
+Tools are the pinned OSS CAD Suite: Yosys 0.70+277, nextpnr-0.11.1-83, ecppack
+1.4-86, openFPGALoader 1.2.0.
+
+### What I had to decide
+
+The pins come from `ulx3s_v20.lpf` in the board maker's repo, which covers
+v3.0.x. The blink has its own constraint file. `synth/ecp5_lfe5u25f.lpf` still
+targets the 25F and still locates no pins, because the published Fmax was
+measured against it.
+
+`blink.sh --load` writes SRAM only, so a power cycle undoes whatever I load. The
+flash still holds what the board shipped with.
+
+`wifi_gpio0` is driven high. It is shared with the ESP32's boot-mode pin, and I
+did not want the ESP32 in its bootloader while I am testing the FPGA.
+
+### Not covered
+
+The clock rate is unmeasured. A wrong clock would still blink, only faster or
+slower. The Fmax is a nextpnr estimate at speed grade 6, which I assumed and did
+not read off the chip. A throwaway simulation with a 10-cycle second gave 20 LED
+edges, all 10 cycles apart; that testbench is not in the repo. The array has not
+run on this board.
