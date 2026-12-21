@@ -817,3 +817,70 @@ suite tests, not the limit.
 One board, one cable, one baud rate. There is no checksum, so a corrupted bit
 would reach the design as a valid byte. The board check has to be run by hand,
 because CI has no board. The script that measured the clock is not in the repo.
+
+## 2026-12-21: the array runs on the board
+
+The 4x4 array is on the ULX3S. My Mac sends a matrix and four points over the
+serial link, the FPGA multiplies them, and every result matched the golden model
+bit for bit.
+
+`rtl/tile_host.sv` runs one tile at a time: collect the operands, feed them in
+skewed, wait for the accumulators, read out sixteen words, send them back.
+`boards/ulx3s/array_uart.sv` connects it to the UART from the last entry.
+
+### What I measured
+
+`boards/ulx3s/array_check.py` runs tiles on the board and compares each one with
+`golden/array_model.py`.
+
+    before loading the design       fails, the echo design was still loaded
+    1,000 random tiles              all bit-exact, 83 tiles/s
+    300 tiles, sent 3 at a time     all bit-exact, 125 tiles/s
+    256 points, rotated and moved   bit-exact, worst error 2.65 mm
+    a request with one bit flipped  refused
+
+The random operands cover the whole int16 range. The 2.65 mm is quantization
+error against floating point, for points within 8 m. The derived bound for that
+pose is 9.37 mm.
+
+    MULT18X18D       16 / 156
+    DP16KD            1 / 208
+    TRELLIS_FF     2058 / 83640
+    TRELLIS_COMB   2895 / 83640
+    Fmax estimate  55.79 MHz, against a 25 MHz clock
+
+### What broke
+
+Nothing failed on the board. The gap was in a test. The wrapper has no guard on
+`read_start`, so a tile that starts during a readout can corrupt it. My test sent
+six requests back to back to prove that could not happen, and it passed. Then I
+planted a bug that abandons a readout when another request is waiting, and it
+still passed: at equal baud rates no request was ever waiting at that moment. The
+test now sends eight requests from a sender 3% fast and counts the overlaps.
+
+I planted 22 bugs in all. The suite catches 20. The other two restart a readout
+in a way that still ends with the right sixteen words, so there is nothing for it
+to catch.
+
+The wrapper had only ever been tested at 8 bits, and the board uses 16. `tb/top16`
+runs the same test file at 16.
+
+### What I had to decide
+
+One state machine does everything in turn, so the next tile cannot start until
+the last reply has been sent. That gives up the overlap the wrapper allows
+(ADR-0005). The serial link takes milliseconds per tile, so the overlap would
+gain nothing here.
+
+Each request and reply carries a one-byte sum. The echo had no check at all. A
+sum catches any single flipped bit but not every pair of them.
+
+If a request stops partway, the board drops it after 100 ms without a byte.
+Otherwise one lost byte would shift every request after it.
+
+### Not covered
+
+The speed of the array on the board. 83 and 125 tiles/s measure the serial link.
+The 10 cycles per tile is still a simulation figure. The Fmax is a nextpnr
+estimate, and I have only run the design at 25 MHz. One board, one session, and
+CI has no board, so the check is run by hand.
