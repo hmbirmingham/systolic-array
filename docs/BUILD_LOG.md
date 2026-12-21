@@ -759,3 +759,61 @@ slower. The Fmax is a nextpnr estimate at speed grade 6, which I assumed and did
 not read off the chip. A throwaway simulation with a 10-cycle second gave 20 LED
 edges, all 10 cycles apart; that testbench is not in the repo. The array has not
 run on this board.
+
+## 2026-12-21: bytes in and out of the board
+
+The ULX3S now echoes serial bytes back to my Mac at 115,200 baud. The array will
+take its operands and return its results over this link, so I tested it alone
+first. The array is still not on the board.
+
+`rtl/uart_rx.sv` and `rtl/uart_tx.sv` are the two halves.
+`boards/ulx3s/uart_echo.sv` joins them with a 16-byte FIFO.
+
+### What I measured
+
+`boards/ulx3s/uart_echo_check.py` sends bytes from the Mac and compares what
+comes back.
+
+    before loading the design       0 of 256 back
+    all 256 byte values, 3 runs     all correct
+    8,000 random bytes, 3 runs      all correct, 0.70 s each
+    60,000 random bytes             59,949 back, first error at byte 14,222
+
+The clock is 25.000 MHz, which the blink entry left open. In a long burst the
+board transmits without gaps, so the reply rate gives the clock: 11,520.8 bytes
+per second, times 10 bits, times 217 clocks per bit. Three runs agreed. The
+reference is the Mac's own clock.
+
+The design uses 70 flip-flops and 241 TRELLIS_COMB of the 83,640 each on the
+part. nextpnr estimates 206.83 MHz against the 25 MHz it needs.
+
+### What broke
+
+The transmitter wasted one clock between bytes. That is 1 in 2,171, too small to
+fail a short test and enough to fall behind in a long one. It now accepts the
+next byte in the last cycle of the stop bit.
+
+One planted bug got through. I broke the design 14 ways to check the suite, and
+nothing noticed when a full FIFO overwrote bytes that were already waiting. The
+overrun test now checks that what comes back is in order. My first version of
+that test failed on the correct design too, which I only saw because I ran the
+unmodified design next to the broken ones. All 14 are now caught.
+
+### What I had to decide
+
+Long bursts lose bytes and I left that alone. The Mac's side runs about 0.1%
+faster than the board's reply, so the FIFO fills in the end. A deeper FIFO only
+moves the point where it happens. The array works in tiles, so the host can send
+a tile, wait for the result and send the next.
+
+A dropped byte or a bad stop bit turns on a second LED and leaves it on, so a
+lost byte is not silent.
+
+The receiver tolerates a sender 2% off in either direction. That is what the
+suite tests, not the limit.
+
+### Not covered
+
+One board, one cable, one baud rate. There is no checksum, so a corrupted bit
+would reach the design as a valid byte. The board check has to be run by hand,
+because CI has no board. The script that measured the clock is not in the repo.
