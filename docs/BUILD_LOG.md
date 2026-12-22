@@ -1035,3 +1035,39 @@ The board only does the 4x4 transform. The Mac corrects the drift and builds the
 The speed of the array, which the link still hides. Live use: the lidar recorded 60
 frames a second and one takes 3.2 s to send. The scripts set 1M baud in a way that only
 works on macOS. This is the same one room, at 160x120 and not the full 256x192.
+
+## 2026-12-21: checking the room against the laser scanner
+
+I had only shown that the lidar frames agree with each other. Against a laser scanner the
+room has the right shape and is about 2% too small. This ran on my Mac, in
+`explore/mesh/lidar_room_check.py`.
+
+### What I measured
+
+The laser saw the basin end and the shower end. I laid my room on each as one rigid piece.
+Median distance to the laser surface, and best-fit size:
+
+                                    basin end          shower end
+    recorded positions              4.2 mm  -1.4%      7.1 mm  -1.3%
+    drift corrected                 4.7 mm  -1.8%      7.9 mm  -1.6%
+    and the lidar offset removed    3.2 mm  -0.5%      6.8 mm  -1.1%
+
+Correcting the drift made the frames agree and the match to the laser slightly worse. The
+lidar reads 15 mm short at one end and 21 mm at the other, which pulls the walls in. The
+last row corrects each end with the offset measured at the other.
+
+### What broke
+
+My first version compared the room with one corner of it. I had kept only the largest
+connected piece of the laser surface, so just 19% of my room had anything to compare with.
+That low share is what gave it away.
+
+Then I tried to tie the two ends together through small overlaps. The answers ranged from
+11 to 230 mm depending on which overlaps I used, because nearly all of them are flat floor.
+I dropped that and treat the ends separately. That trial is not in the repo.
+
+### Not covered
+
+The overall length and width, because nothing ties the two ends together. Most of the
+surface: the laser covers 16% of my room at one end and 21% at the other. The rest of the
+shrinkage, which I can't explain yet. The room in the repo does not have the offset removed.

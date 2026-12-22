@@ -22,6 +22,7 @@ Needs NumPy and Pillow. Full printed output is in [results.txt](results.txt).
     python3 explore/mesh/lidar_fpga.py    # the same frame through the board
     python3 explore/mesh/lidar_room.py    # many frames joined into one room
     python3 explore/mesh/lidar_room_fpga.py    # the same room through the board, about 4 minutes
+    python3 explore/mesh/lidar_room_check.py   # the room against the laser scanner
 
 The lidar scripts need one scan from Apple's
 [ARKitScenes](https://github.com/apple/ARKitScenes), about 110 MB. I don't
@@ -29,8 +30,8 @@ redistribute it. From its `raw/Validation/45261179` folder, put `lowres_depth.zi
 `confidence.zip`, `lowres_wide_intrinsics.zip`, `highres_depth.zip` and
 `lowres_wide.traj` in `explore/mesh/data/45261179/`. Apple's licence applies to the
 data. The two `fpga` scripts also need the array loaded on a ULX3S
-(`bash boards/ulx3s/array_uart.sh --load`), and the two `room` scripts need scikit-image
-and SciPy. Run `lidar_room.py` before `lidar_room_fpga.py`.
+(`bash boards/ulx3s/array_uart.sh --load`), and the three `room` scripts need scikit-image
+and SciPy. Run `lidar_room.py` before the other two.
 
 ## What I found
 
@@ -130,7 +131,8 @@ is measured on the other half, as the distance between the same surface in two f
 | Drift corrected | 5.9 mm | 5.3 mm | 16.7 mm |
 
 Correcting drift makes the frames close in time no better, 5.9 mm against 5.6. All of
-its gain is on places seen again later.
+its gain is on places seen again later. This is how well the frames agree with each other,
+not how accurate the room is. Finding 11 checks that.
 
 The room is 71,412 triangles on a 2 cm grid. This ran on the Mac only.
 
@@ -156,6 +158,26 @@ and is still the limit. The lidar recorded 60 frames a second, so this is nowher
 
 ![The room from the FPGA's points](lidar_room_fpga.png)
 
+**11. The room is about 2% too small, and correcting the drift did not make it more
+accurate.** The laser scanner saw the two ends of the room. At each end I joined its frames
+using only the laser's surfaces, then laid my room on top as one rigid piece. What is left
+over is error in my room:
+
+| Room | Basin end, median | Basin end, size | Shower end, median | Shower end, size |
+|---|---|---|---|---|
+| Recorded positions | 4.2 mm | -1.4% | 7.1 mm | -1.3% |
+| Drift corrected | 4.7 mm | -1.8% | 7.9 mm | -1.6% |
+| Drift corrected, lidar offset removed | 3.2 mm | -0.5% | 6.8 mm | -1.1% |
+
+The lidar reads short, 15 mm at the basin and 21 mm at the shower, so walls land too close
+and the room shrinks. In the last row each end uses the offset measured at the other end,
+and both improve. That explains part of the shrinkage. I don't know what causes the rest.
+
+The laser's own frames agree to 0.6 and 0.9 mm. When I made my room 1% bigger on purpose,
+the check measured about 1% bigger. It covers only 16% of my room at one end and 21% at the
+other, and no laser frame ties the ends together, so I can't check the overall length or
+width.
+
 ## What this means for the design
 
 Decided:
@@ -169,8 +191,9 @@ Where the results point, not final while this is open:
 | Grid size | 160x120, kept as a setting | Finding 4 | The display can't draw about 37,000 triangles fast enough |
 | Point format | Q5.10 instead of Q7.8 | Findings 5 and 10 | A scene that reaches past 32 m |
 | Depth cleanup | None for depth like this scan's. One 3x3 median if the sensor is noisy | Findings 3 and 6 | Noise measured on the sensor I end up using |
+| Sensor offset | Measure it and add it back before building the mesh | Finding 11 | The sensor I use has no steady offset |
 | Averaging frames | Leave out | It should smear when anything moves, which I have not tested | Surfaces are still too rough with a still sensor |
-| Joining frames | Correct the drift, then average into a grid | Finding 9 | It is too slow or too big for the display board |
+| Joining frames | Correct the drift, then average into a grid | Finding 9, but see 11 | It is too slow or too big for the display board |
 | Joining points | Grid neighbors plus the gap rule | Finding 2 | A sensor that doesn't give a regular grid |
 | Extra hardware | Depth-to-point step before the array, about two multiplies per point | The array only does the matrix step | Nothing so far |
 
@@ -183,7 +206,9 @@ That is 1 to 2% of an LFE5U-85F's logic.
 - [ ] How fast can the display board draw each grid size?
 - [ ] How noisy is a bare sensor? Finding 6 covers depth that Apple had already processed.
 - [ ] Can the mesh find the gaps the lidar blurs over?
-- [ ] Where does the 16 mm offset come from?
+- [ ] Where does the 16 mm offset come from? It explains part of why the room is too small
+      (finding 11).
+- [ ] What causes the rest of the shrinkage?
 - [x] Do many frames line up into one room? Yes, after correcting drift (finding 9).
 - [ ] Can drift be corrected as frames arrive? Finding 9 uses the whole scan at once.
 - [ ] What do the mirror and window do to the mesh?
@@ -206,3 +231,5 @@ the FPGA's points match the ones calculated here. The second half is done.
 - **2026-12-21:** Joined 69 frames into one room. The recorded positions drift, so I added a
   correction and checked it on frames it had not used.
 - **2026-12-21:** Raised the serial link to 1M baud and ran all 69 frames through the board.
+- **2026-12-21:** Checked the room against the laser scanner. The shape holds, but it is about
+  2% too small.

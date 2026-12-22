@@ -119,3 +119,15 @@ largest error against floating point: 0.89 mm
 Points moved by the Mac, floating point: 73646 triangles in the bathroom
 Points moved by the FPGA, 16-bit: 73610 triangles in the bathroom
 distance between the two rooms: median 0.06 mm, 90% 0.19 mm, 99% 1.12 mm
+
+== lidar_room_check.py
+basin end: 30 laser frames, which agree to 0.61 mm. The lidar reads 15 mm short here. 16% of the lidar room has a laser surface
+  recorded positions                   median  4.2 mm  90%  18.1 mm  size  -1.4%
+  drift corrected                      median  4.7 mm  90%  21.8 mm  size  -1.8%
+  and 21 mm added to every reading     median  3.2 mm  90%   9.6 mm  size  -0.5%
+  planted error: drift corrected, +1%  median  3.8 mm  90%  12.8 mm  size  -0.8%
+shower end: 27 laser frames, which agree to 0.90 mm. The lidar reads 21 mm short here. 21% of the lidar room has a laser surface
+  recorded positions                   median  7.1 mm  90%  21.9 mm  size  -1.3%
+  drift corrected                      median  7.9 mm  90%  23.8 mm  size  -1.6%
+  and 15 mm added to every reading     median  6.8 mm  90%  20.5 mm  size  -1.1%
+  planted error: drift corrected, +1%  median  5.9 mm  90%  17.8 mm  size  -0.7%
