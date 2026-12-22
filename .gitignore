@@ -33,3 +33,6 @@ bench/mcu/*.map
 # nextpnr JSON reports are intermediate; the .txt beside them is the record
 # and synth/pnr.sh regenerates both.
 synth/reports/*.json
+
+# Downloaded lidar scans. Not mine to republish.
+explore/mesh/data/

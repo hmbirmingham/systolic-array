@@ -7,6 +7,9 @@ and that the snapshot is a snapshot.
 Readout order is the part worth testing properly. Row-major PE(i,j) at i*N+j is
 a convention, and a wrapper that shifted the other way, or started a word late,
 would still produce sixteen plausible numbers.
+
+The operand width is read from the design, so `tb/top` runs this at 8 bits and
+`tb/top16` runs the same file at the 16 bits the transform uses (ADR-0002).
 """
 
 import cocotb
@@ -16,11 +19,9 @@ from cocotb.triggers import RisingEdge, Timer
 
 from array_model import feed_schedule, matmul_reference
 
-DATA_W = 8
 ACC_W = 32
 N = 4
 WORDS = N * N
-LO, HI = -(2 ** (DATA_W - 1)), 2 ** (DATA_W - 1) - 1
 
 
 def pack(values, width: int) -> int:
@@ -29,6 +30,16 @@ def pack(values, width: int) -> int:
     for idx, value in enumerate(values):
         out |= (int(value) & mask) << (idx * width)
     return out
+
+
+def data_w(dut) -> int:
+    return int(dut.DATA_W.value)
+
+
+def operands(dut, rng, shape):
+    """Uniform over the whole signed range, both extremes included."""
+    hi = 2 ** (data_w(dut) - 1)
+    return rng.integers(-hi, hi, size=shape, dtype=np.int64)
 
 
 async def start(dut):
@@ -49,8 +60,8 @@ async def start(dut):
 async def stream(dut, a, b):
     """Push one tile through. Leaves `en` low and the accumulators settled."""
     for t, (a_vec, b_vec) in enumerate(feed_schedule(a, b, N)):
-        dut.a_in_flat.value = pack(a_vec, DATA_W)
-        dut.b_in_flat.value = pack(b_vec, DATA_W)
+        dut.a_in_flat.value = pack(a_vec, data_w(dut))
+        dut.b_in_flat.value = pack(b_vec, data_w(dut))
         dut.en.value = 1
         dut.clear.value = int(t == 0)
         await RisingEdge(dut.clk)
@@ -82,8 +93,8 @@ async def test_readout_order_matches_row_major(dut):
     await start(dut)
     rng = np.random.default_rng(67)
     k = 5
-    a = rng.integers(LO, HI + 1, size=(N, k), dtype=np.int64)
-    b = rng.integers(LO, HI + 1, size=(k, N), dtype=np.int64)
+    a = operands(dut, rng, (N, k))
+    b = operands(dut, rng, (k, N))
 
     await stream(dut, a, b)
     words = await read_out(dut)
@@ -132,10 +143,10 @@ async def test_snapshot_is_not_disturbed_by_the_next_tile(dut):
     await start(dut)
     rng = np.random.default_rng(71)
     k = 4
-    a1 = rng.integers(LO, HI + 1, size=(N, k), dtype=np.int64)
-    b1 = rng.integers(LO, HI + 1, size=(k, N), dtype=np.int64)
-    a2 = rng.integers(LO, HI + 1, size=(N, k), dtype=np.int64)
-    b2 = rng.integers(LO, HI + 1, size=(k, N), dtype=np.int64)
+    a1 = operands(dut, rng, (N, k))
+    b1 = operands(dut, rng, (k, N))
+    a2 = operands(dut, rng, (N, k))
+    b2 = operands(dut, rng, (k, N))
 
     await stream(dut, a1, b1)
 
@@ -151,8 +162,8 @@ async def test_snapshot_is_not_disturbed_by_the_next_tile(dut):
         words.append(dut.result.value.to_signed())
         if idx < len(schedule):
             a_vec, b_vec = schedule[idx]
-            dut.a_in_flat.value = pack(a_vec, DATA_W)
-            dut.b_in_flat.value = pack(b_vec, DATA_W)
+            dut.a_in_flat.value = pack(a_vec, data_w(dut))
+            dut.b_in_flat.value = pack(b_vec, data_w(dut))
             dut.en.value = 1
             dut.clear.value = int(idx == 0)
         await RisingEdge(dut.clk)

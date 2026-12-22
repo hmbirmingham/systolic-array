@@ -1,0 +1,79 @@
+array_speed_check.py on my ULX3S v3.0.8 (LFE5U-85F), 2026-12-21, one bitstream per clock.
+nextpnr estimates 83.50 MHz for the array clock in every build, speed grade 6.
+Five sets of 64 random full-range tiles, 1,000,000 tiles per set and mode.
+
+== 25 MHz
+PASS  every tile read out    25.00 MHz  16.00 clocks/tile   1.562 Mtile/s    6.25 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only       25.00 MHz  10.00 clocks/tile   2.500 Mtile/s   10.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 1.562 Mtile/s over 7.68 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 50 MHz
+PASS  every tile read out    50.00 MHz  16.00 clocks/tile   3.125 Mtile/s   12.50 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only       50.00 MHz  10.00 clocks/tile   5.000 Mtile/s   20.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 3.124 Mtile/s over 3.84 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 75 MHz
+PASS  every tile read out    75.00 MHz  16.00 clocks/tile   4.687 Mtile/s   18.75 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only       75.00 MHz  10.00 clocks/tile   7.500 Mtile/s   30.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 4.685 Mtile/s over 2.56 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 83.33 MHz
+PASS  every tile read out    83.33 MHz  16.00 clocks/tile   5.208 Mtile/s   20.83 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only       83.33 MHz  10.00 clocks/tile   8.333 Mtile/s   33.33 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 5.206 Mtile/s over 2.31 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 100 MHz
+PASS  every tile read out   100.00 MHz  16.00 clocks/tile   6.250 Mtile/s   25.00 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      100.00 MHz  10.00 clocks/tile  10.000 Mtile/s   40.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 6.248 Mtile/s over 1.92 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 112.5 MHz
+PASS  every tile read out   112.50 MHz  16.00 clocks/tile   7.031 Mtile/s   28.12 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      112.50 MHz  10.00 clocks/tile  11.250 Mtile/s   45.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 7.029 Mtile/s over 1.71 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 125 MHz
+PASS  every tile read out   125.00 MHz  16.00 clocks/tile   7.812 Mtile/s   31.25 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      125.00 MHz  10.00 clocks/tile  12.500 Mtile/s   50.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 7.807 Mtile/s over 1.54 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 137.5 MHz
+PASS  every tile read out   137.50 MHz  16.00 clocks/tile   8.594 Mtile/s   34.37 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      137.50 MHz  10.00 clocks/tile  13.750 Mtile/s   55.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 8.584 Mtile/s over 1.40 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 150 MHz
+PASS  every tile read out   150.00 MHz  16.00 clocks/tile   9.375 Mtile/s   37.50 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      150.00 MHz  10.00 clocks/tile  15.000 Mtile/s   60.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 9.369 Mtile/s over 1.28 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 156.25 MHz
+PASS  every tile read out   156.25 MHz  16.00 clocks/tile   9.766 Mtile/s   39.06 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      156.25 MHz  10.00 clocks/tile  15.625 Mtile/s   62.50 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 9.759 Mtile/s over 1.23 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 162.5 MHz
+PASS  every tile read out   162.50 MHz  16.00 clocks/tile  10.156 Mtile/s   40.62 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      162.50 MHz  10.00 clocks/tile  16.250 Mtile/s   65.00 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 10.147 Mtile/s over 1.18 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 168.75 MHz
+PASS  every tile read out   168.75 MHz  16.00 clocks/tile  10.547 Mtile/s   42.19 Mpoint/s  0 of 80000000 words wrong
+PASS  calculation only      168.75 MHz  10.00 clocks/tile  16.875 Mtile/s   67.50 Mpoint/s  0 of 26666720 words wrong
+      by the Mac's clock: 10.540 Mtile/s over 1.14 s
+PASS  one wrong answer planted, 1,000 passes: reported 1000 times
+
+== 175 MHz
+FAIL  every tile read out   175.00 MHz  16.00 clocks/tile  10.937 Mtile/s   43.75 Mpoint/s  83 of 80000000 words wrong
+FAIL  calculation only      175.00 MHz  10.00 clocks/tile  17.500 Mtile/s   70.00 Mpoint/s  1950 of 26666720 words wrong
