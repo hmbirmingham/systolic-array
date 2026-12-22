@@ -105,3 +105,17 @@ one: 15087 triangles, grid 91x88x69 at 20 mm
 blended: 89683 triangles, grid 241x156x144 at 20 mm
 aligned: 89794 triangles, grid 240x155x145 at 20 mm
 the bathroom itself is 71412 of 89794 triangles
+
+== lidar_fpga.py, serial link at 1M baud
+160x120 frame, 19200 points in 4800 tiles, 3.2 s over serial
+points from the board that differ from the reference: 0
+largest error against floating point: 0.73 mm
+mesh: 36750 triangles, picture identical to the one from the Mac's points: True
+
+== lidar_room_fpga.py
+69 frames of 160x120, 1324800 points, 223 s over serial, 3.22 s per frame, slowest 3.37 s
+points from the board that differ from the reference: 0
+largest error against floating point: 0.89 mm
+Points moved by the Mac, floating point: 73646 triangles in the bathroom
+Points moved by the FPGA, 16-bit: 73610 triangles in the bathroom
+distance between the two rooms: median 0.06 mm, 90% 0.19 mm, 99% 1.12 mm

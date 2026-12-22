@@ -21,14 +21,16 @@ Needs NumPy and Pillow. Full printed output is in [results.txt](results.txt).
     python3 explore/mesh/lidar_mesh.py    # real lidar frame, checked against a laser scanner
     python3 explore/mesh/lidar_fpga.py    # the same frame through the board
     python3 explore/mesh/lidar_room.py    # many frames joined into one room
+    python3 explore/mesh/lidar_room_fpga.py    # the same room through the board, about 4 minutes
 
 The lidar scripts need one scan from Apple's
 [ARKitScenes](https://github.com/apple/ARKitScenes), about 110 MB. I don't
 redistribute it. From its `raw/Validation/45261179` folder, put `lowres_depth.zip`,
 `confidence.zip`, `lowres_wide_intrinsics.zip`, `highres_depth.zip` and
 `lowres_wide.traj` in `explore/mesh/data/45261179/`. Apple's licence applies to the
-data. `lidar_fpga.py` also needs the array loaded on a ULX3S
-(`bash boards/ulx3s/array_uart.sh --load`), and `lidar_room.py` needs scikit-image and SciPy.
+data. The two `fpga` scripts also need the array loaded on a ULX3S
+(`bash boards/ulx3s/array_uart.sh --load`), and the two `room` scripts need scikit-image
+and SciPy. Run `lidar_room.py` before `lidar_room_fpga.py`.
 
 ## What I found
 
@@ -110,7 +112,7 @@ within one cell, because the lidar blurs depth across the edges of objects.
 ULX3S in Q5.10. All 19,200 points matched the reference bit for bit, and the largest
 rounding error was 0.73 mm. The Mac still turns depth into points and draws the mesh;
 the board does the 4x4 transform. The frame took 38.5 s, nearly all of it the serial
-link.
+link. With a faster link it takes 3.2 s (finding 10).
 
 ![Mesh from the FPGA's points](lidar_fpga.png)
 
@@ -134,6 +136,26 @@ The room is 71,412 triangles on a 2 cm grid. This ran on the Mac only.
 
 ![One room from many frames](lidar_room.png)
 
+**10. The whole room works through the FPGA too.** I sent all 69 frames through the array
+at 160x120, using the corrected positions from finding 9. All 1,324,800 points matched the
+reference bit for bit. I built the room twice from the same frames, once with points moved
+by the Mac in floating point and once with the board's:
+
+| | Mac, floating point | FPGA, 16-bit |
+|---|---|---|
+| Triangles in the bathroom | 73,646 | 73,610 |
+| Largest error on a point | reference | 0.89 mm |
+| Distance between the two surfaces | reference | 0.06 mm median, 99% within 1.12 mm |
+
+That is far below the 5 mm the frames themselves disagree by, so the 16-bit format is not
+what limits this room. The Mac still turns depth into points, corrects the drift and builds
+the mesh.
+
+It took 223 s, or 3.2 s per frame. The serial link now runs at 1M baud instead of 115,200
+and is still the limit. The lidar recorded 60 frames a second, so this is nowhere near live.
+
+![The room from the FPGA's points](lidar_room_fpga.png)
+
 ## What this means for the design
 
 Decided:
@@ -145,7 +167,7 @@ Where the results point, not final while this is open:
 | Decision | Leaning | Evidence | What would change it |
 |---|---|---|---|
 | Grid size | 160x120, kept as a setting | Finding 4 | The display can't draw about 37,000 triangles fast enough |
-| Point format | Q5.10 instead of Q7.8 | Finding 5 | A scene that reaches past 32 m |
+| Point format | Q5.10 instead of Q7.8 | Findings 5 and 10 | A scene that reaches past 32 m |
 | Depth cleanup | None for depth like this scan's. One 3x3 median if the sensor is noisy | Findings 3 and 6 | Noise measured on the sensor I end up using |
 | Averaging frames | Leave out | It should smear when anything moves, which I have not tested | Surfaces are still too rough with a still sensor |
 | Joining frames | Correct the drift, then average into a grid | Finding 9 | It is too slow or too big for the display board |
@@ -168,8 +190,9 @@ That is 1 to 2% of an LFE5U-85F's logic.
 - [ ] Does a simple hardware median still work with missing readings? Mine skips them.
       Filling each one with the last good reading is cheaper, but untested.
 - [ ] What does the median really cost once synthesized?
+- [ ] What link can carry frames live? Even 1M baud takes 3.2 s for one (finding 10).
 - [x] Does the RTL give the same points as the Python reference? Yes, on the board, for one
-      real frame (finding 8).
+      real frame (finding 8) and for the whole room (finding 10).
 
 **I'll close this when** a saved scene shows up on the display as a recognizable mesh and
 the FPGA's points match the ones calculated here. The second half is done.
@@ -182,3 +205,4 @@ the FPGA's points match the ones calculated here. The second half is done.
   number format, so I moved the points to Q5.10. Ran the frame through the array on the board.
 - **2026-12-21:** Joined 69 frames into one room. The recorded positions drift, so I added a
   correction and checked it on frames it had not used.
+- **2026-12-21:** Raised the serial link to 1M baud and ran all 69 frames through the board.

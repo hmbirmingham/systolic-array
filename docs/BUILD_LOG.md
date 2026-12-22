@@ -980,3 +980,58 @@ frames as they arrive. I have not compared the finished room with the laser scan
 checked what the mirror and window do to it. There are holes where the lidar never saw,
 and where I dropped uncertain readings. Sending all 69 frames through the board would
 take about 45 minutes at the speed of the current serial link.
+
+## 2026-12-21: a faster serial link, and the whole room through the FPGA
+
+The link to the board runs at 1M baud instead of 115,200. A lidar frame takes 3.2 s
+instead of 38.5. That made it practical to send all 69 frames of the room, and every
+point came back right.
+
+### What I measured
+
+Tiles per second on the board, every result bit-exact:
+
+                               115,200 baud    1M baud
+    one at a time                        83        499
+    3 at once, then wait                125          -
+    always 3 in flight                  174      1,480
+    always 4 in flight                    -      1,511
+
+A reply is 66 bytes, so the most the wire can carry is 175 tiles/s at 115,200 and 1,515
+at 1M. Both are now nearly full.
+
+The room, through `explore/mesh/lidar_room_fpga.py`:
+
+    points that differ from the reference    0 of 1,324,800
+    largest rounding error, Q5.10            0.89 mm
+    time on the link                         223 s for 69 frames
+    triangles, Mac against FPGA              73,646 and 73,610
+    distance between the two surfaces        0.06 mm median, 99% within 1.12 mm
+
+### What broke
+
+Nothing on the board. Two things were worse than they needed to be.
+
+My script sent three tiles, then waited for all three replies before sending more. The
+wire sat idle for part of every round. Keeping three in flight gave 174 tiles/s instead
+of 125 with no change to the FPGA.
+
+The tile tests ran at 2.5M baud, because simulating 115,200 took too long. So they never
+tested the rate I loaded. At 1M they are quick enough to run at the real rate, and now do.
+
+### What I had to decide
+
+1M baud, because it is exactly 25 clocks per bit at 25 MHz. The USB chip goes up to 3M,
+but 2M and 3M come to 12.5 and 8.33 clocks. Rounding those puts the bit time about 4%
+off, so they need a different clock first.
+
+Four tiles in flight. The board answers one while up to three wait, which is 198 of the
+256 bytes it can queue. More would risk dropping bytes.
+
+The board only does the 4x4 transform. The Mac corrects the drift and builds the mesh.
+
+### Not covered
+
+The speed of the array, which the link still hides. Live use: the lidar recorded 60
+frames a second and one takes 3.2 s to send. The scripts set 1M baud in a way that only
+works on macOS. This is the same one room, at 160x120 and not the full 256x192.

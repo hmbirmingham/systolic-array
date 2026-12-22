@@ -211,14 +211,14 @@ operands over USB serial and compares every result with the golden model.
 | Check | Result |
 |---|---|
 | 1,000 random tiles, full int16 range | all bit-exact |
-| 300 tiles, sent 3 at a time | all bit-exact |
+| 6,000 tiles, 4 in flight | all bit-exact |
 | 4x4 transform, 256 points within 8 m | bit-exact, 2.65 mm worst error (bound 9.37 mm) |
 | Request with one bit flipped | refused |
-| One real lidar frame, 19,200 points in Q5.10 | all bit-exact ([`explore/mesh`](explore/mesh/README.md)) |
+| A real room, 69 lidar frames, 1,324,800 points in Q5.10 | all bit-exact ([`explore/mesh`](explore/mesh/README.md)) |
 
-This shows the arithmetic is right on the chip. It does not measure speed: 83 to
-125 tiles per second is the serial link. Like the MCU baseline, it is a board run
-and not a CI figure. With the board plugged in:
+This shows the arithmetic is right on the chip. It does not measure the
+array's speed: the 1,511 tiles per second I get is what the serial link can carry at
+1M baud. Like the MCU baseline, it is a board run and not a CI figure. With the board plugged in:
 
 ```bash
 bash boards/ulx3s/array_uart.sh --load   # SRAM only, gone at power-off
