@@ -1,9 +1,9 @@
 # systolic-array
 
 A parameterized 4x4 systolic array in SystemVerilog, verified with cocotb,
-synthesized with Yosys and placed and routed with nextpnr for an ECP5. The array
-is simulation only. A blink test runs on a ULX3S board (LFE5U-85F); the array
-has not run on hardware yet.
+synthesized with Yosys and placed and routed with nextpnr for an ECP5. It runs on
+a ULX3S board (LFE5U-85F) at 25 MHz and matches the golden model bit for bit
+([On hardware](#on-hardware)).
 
 The 4x4 shape is deliberate. Point cloud transforms are 4x4 homogeneous matrix
 multiplies, so the array maps onto a real workload rather than an arbitrary
@@ -14,9 +14,10 @@ silicon.
 
 | Path | Contents |
 |---|---|
-| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper) |
+| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper), `tile_host.sv` (runs tiles from a byte stream), UART and FIFO |
 | `tb/` | cocotb testbenches per block, `sim.mk`, Linux tool shims |
 | `golden/` | NumPy reference models |
+| `boards/ulx3s/` | Board designs, pin files, build scripts, and the checks that run against the board |
 | `synth/` | `run.sh` (Yosys cell counts, then place and route), `pnr.sh`, the ECP5 constraint file, and the committed reports |
 | `docs/` | `BUILD_LOG.md`, architecture decision records |
 
@@ -198,8 +199,30 @@ cycle, not clock speed.
 Two caveats. The MCU figure scales a cycle count measured at 16 MHz with zero
 flash wait states up to 100 MHz, where the F411 needs three and would depend on
 the ART accelerator to sustain it — so 1.11 Mpoint/s is generous to the MCU.
-And nothing here has run on an FPGA; these are nextpnr's post-route timing
-estimates, not measurements on a board.
+And the array's side is nextpnr's post-route timing estimate, not a measurement:
+the array has run on a board only at 25 MHz, over a serial link too slow to show
+its throughput.
+
+### On hardware
+
+The array at `DATA_W=16` on a ULX3S v3.0.8, clocked at 25 MHz. A Mac sends
+operands over USB serial and compares every result with the golden model.
+
+| Check | Result |
+|---|---|
+| 1,000 random tiles, full int16 range | all bit-exact |
+| 300 tiles, sent 3 at a time | all bit-exact |
+| 4x4 transform, 256 points within 8 m | bit-exact, 2.65 mm worst error (bound 9.37 mm) |
+| Request with one bit flipped | refused |
+
+This shows the arithmetic is right on the chip. It does not measure speed: 83 to
+125 tiles per second is the serial link. Like the MCU baseline, it is a board run
+and not a CI figure. With the board plugged in:
+
+```bash
+bash boards/ulx3s/array_uart.sh --load   # SRAM only, gone at power-off
+.venv/bin/python boards/ulx3s/array_check.py
+```
 
 ## Setup
 
@@ -208,7 +231,7 @@ Toolchain versions and the macOS and Linux traps are in
 
 ```bash
 source env.sh          # venv ahead of OSS CAD Suite, platform-correct ICARUS_BIN_DIR
-cd tb/array && make    # or tb/pe, tb/top, tb/transform
+cd tb/array && make    # or any other directory under tb/
 bash synth/run.sh      # from the repo root: cell counts, then place and route
 SKIP_PNR=1 bash synth/run.sh   # cell counts only, seconds rather than minutes
 ```
