@@ -90,3 +90,18 @@ against the laser scanner, 115 frames, 4888671 readings, 0.30 to 3.12 m
 points from the board that differ from the reference: 0
 largest error against floating point: 0.73 mm
 mesh: 36750 triangles, picture identical to the one from the Mac's points: True
+
+== lidar_room.py
+69 of 71 frames used, over 35 s
+distance between the same surface in two frames, on frames the fit never used
+  nearest recorded position  within 5 s      65 pairs  median   8.2 mm  90%  26.0 mm
+  nearest recorded position  more than 5 s   49 pairs  median  14.8 mm  90%  34.6 mm
+  blended position           within 5 s      65 pairs  median   5.6 mm  90%  16.2 mm
+  blended position           more than 5 s   48 pairs  median  12.5 mm  90%  29.4 mm
+  drift corrected            within 5 s      65 pairs  median   5.9 mm  90%  16.0 mm
+  drift corrected            more than 5 s   49 pairs  median   5.3 mm  90%  16.7 mm
+largest correction to a position: 58 mm
+one: 15087 triangles, grid 91x88x69 at 20 mm
+blended: 89683 triangles, grid 241x156x144 at 20 mm
+aligned: 89794 triangles, grid 240x155x145 at 20 mm
+the bathroom itself is 71412 of 89794 triangles

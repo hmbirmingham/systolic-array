@@ -931,3 +931,52 @@ One frame of one room. Apple processes this depth before saving it, so a bare
 sensor may be noisier. The lidar reads about 16 mm short and I do not know why.
 The 38.5 s is the serial link, not the array, whose speed on the board is still
 unmeasured.
+
+## 2026-12-21: many lidar frames into one room
+
+I joined 69 frames of the same scan into one mesh of the bathroom, on my Mac. The
+FPGA was not involved. The script is `explore/mesh/lidar_room.py`.
+
+### What I measured
+
+The distance between the same surface seen in two frames more than 5 s apart, on
+frames the fit never used. Medians:
+
+    nearest recorded position      14.8 mm
+    blended to the frame's time    12.5 mm
+    drift corrected                 5.3 mm
+
+The fit is not told which way is up, so I checked that separately. The floor went
+from 1.6 degrees off level to 0.2, and the two walls I measured from 0.7 and 0.8
+degrees off upright to 0.0 and 0.3. That check is not in the repo.
+
+### What broke
+
+The recorded positions drift. When the sensor came back to a wall, the wall
+appeared a second time.
+
+My first mesh had false surfaces wherever measured space met unmeasured space. Only
+58% of its area faced the sensor, which gave it away. A triangle now needs every
+corner of its grid cell to have been measured, and the figure is 95%.
+
+I first held frame one still while correcting the rest. That tipped the whole room,
+and the walls went from under 1 degree off upright to 1.4. I now shift the result back
+to the average recorded position.
+
+Two of the 71 frames had no trusted depth, one of them from the sensor starting up.
+The first one crashed the script. It now skips frames like that.
+
+### What I had to decide
+
+I fitted on every other frame and measured on the rest. Checking the fit on its own
+frames would have told me little.
+
+Averaging into a 2 cm grid smooths out noise and also anything smaller than the grid.
+
+### Not covered
+
+One small room. The correction uses the whole scan at once, so it does not work yet on
+frames as they arrive. I have not compared the finished room with the laser scanner, or
+checked what the mirror and window do to it. There are holes where the lidar never saw,
+and where I dropped uncertain readings. Sending all 69 frames through the board would
+take about 45 minutes at the speed of the current serial link.

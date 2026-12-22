@@ -1,7 +1,7 @@
 # Experiment: depth frame to mesh
 
 **Status: open.** Started 2026-12-13. Findings 1 to 4 use a made-up room, simulated
-on my Mac. Findings 5 to 8 use a real lidar scan, and in finding 8 the points were
+on my Mac. Findings 5 to 9 use a real lidar scan, and in finding 8 the points were
 computed on the FPGA.
 
 **Question:** can one depth frame become a recognizable 3D mesh using the number
@@ -20,6 +20,7 @@ Needs NumPy and Pillow. Full printed output is in [results.txt](results.txt).
     python3 explore/mesh/room_sizes.py    # noise, 80x60 against 160x120, per object
     python3 explore/mesh/lidar_mesh.py    # real lidar frame, checked against a laser scanner
     python3 explore/mesh/lidar_fpga.py    # the same frame through the board
+    python3 explore/mesh/lidar_room.py    # many frames joined into one room
 
 The lidar scripts need one scan from Apple's
 [ARKitScenes](https://github.com/apple/ARKitScenes), about 110 MB. I don't
@@ -27,7 +28,7 @@ redistribute it. From its `raw/Validation/45261179` folder, put `lowres_depth.zi
 `confidence.zip`, `lowres_wide_intrinsics.zip`, `highres_depth.zip` and
 `lowres_wide.traj` in `explore/mesh/data/45261179/`. Apple's licence applies to the
 data. `lidar_fpga.py` also needs the array loaded on a ULX3S
-(`bash boards/ulx3s/array_uart.sh --load`).
+(`bash boards/ulx3s/array_uart.sh --load`), and `lidar_room.py` needs scikit-image and SciPy.
 
 ## What I found
 
@@ -113,6 +114,26 @@ link.
 
 ![Mesh from the FPGA's points](lidar_fpga.png)
 
+**9. Many frames join into one room, once the drift is corrected.** I took 71 frames
+over 35 s and used 69; the other two have no trusted depth. The scan records where the
+sensor was about 10 times a second, and those positions drift, so a wall seen again later
+lands in a second place. Two fixes: work out the position at each frame's exact time,
+then nudge the frames until shared surfaces meet. Half the frames did the fitting. This
+is measured on the other half, as the distance between the same surface in two frames:
+
+| Positions | Within 5 s, median | More than 5 s apart, median | More than 5 s, 90% within |
+|---|---|---|---|
+| Nearest recorded | 8.2 mm | 14.8 mm | 34.6 mm |
+| Blended to the frame's time | 5.6 mm | 12.5 mm | 29.4 mm |
+| Drift corrected | 5.9 mm | 5.3 mm | 16.7 mm |
+
+Correcting drift makes the frames close in time no better, 5.9 mm against 5.6. All of
+its gain is on places seen again later.
+
+The room is 71,412 triangles on a 2 cm grid. This ran on the Mac only.
+
+![One room from many frames](lidar_room.png)
+
 ## What this means for the design
 
 Decided:
@@ -127,6 +148,7 @@ Where the results point, not final while this is open:
 | Point format | Q5.10 instead of Q7.8 | Finding 5 | A scene that reaches past 32 m |
 | Depth cleanup | None for depth like this scan's. One 3x3 median if the sensor is noisy | Findings 3 and 6 | Noise measured on the sensor I end up using |
 | Averaging frames | Leave out | It should smear when anything moves, which I have not tested | Surfaces are still too rough with a still sensor |
+| Joining frames | Correct the drift, then average into a grid | Finding 9 | It is too slow or too big for the display board |
 | Joining points | Grid neighbors plus the gap rule | Finding 2 | A sensor that doesn't give a regular grid |
 | Extra hardware | Depth-to-point step before the array, about two multiplies per point | The array only does the matrix step | Nothing so far |
 
@@ -140,7 +162,9 @@ That is 1 to 2% of an LFE5U-85F's logic.
 - [ ] How noisy is a bare sensor? Finding 6 covers depth that Apple had already processed.
 - [ ] Can the mesh find the gaps the lidar blurs over?
 - [ ] Where does the 16 mm offset come from?
-- [ ] Do many frames line up into one room?
+- [x] Do many frames line up into one room? Yes, after correcting drift (finding 9).
+- [ ] Can drift be corrected as frames arrive? Finding 9 uses the whole scan at once.
+- [ ] What do the mirror and window do to the mesh?
 - [ ] Does a simple hardware median still work with missing readings? Mine skips them.
       Filling each one with the last good reading is cheaper, but untested.
 - [ ] What does the median really cost once synthesized?
@@ -156,3 +180,5 @@ the FPGA's points match the ones calculated here. The second half is done.
   grid size. Started out leaning to 80x60 and moved to 160x120 after finding 4.
 - **2026-12-21:** Moved to a real lidar scan. The ripple on the walls turned out to be the
   number format, so I moved the points to Q5.10. Ran the frame through the array on the board.
+- **2026-12-21:** Joined 69 frames into one room. The recorded positions drift, so I added a
+  correction and checked it on frames it had not used.
