@@ -1071,3 +1071,62 @@ I dropped that and treat the ends separately. That trial is not in the repo.
 The overall length and width, because nothing ties the two ends together. Most of the
 surface: the laser covers 16% of my room at one end and 21% at the other. The rest of the
 shrinkage, which I can't explain yet. The room in the repo does not have the offset removed.
+
+## 2026-12-21: the array's real speed
+
+At 83.33 MHz the array transforms 20.8 million points per second on the board, with
+every result checked and none wrong. Until now that figure came from simulated cycle
+counts and nextpnr's clock estimate. The serial link was far too slow to show it.
+
+`rtl/array_timer.sv` keeps 64 tiles and their correct products in block RAM and runs
+them in a loop. It checks what comes out and counts clocks. The Mac sends the tiles
+once and reads four counts back.
+
+### What I measured
+
+    clocks per tile, every tile read out      16.00
+    clocks per tile, compute only             10.00
+    points per second at 83.33 MHz            20.8 million, 33.3 million compute only
+    25 to 168.75 MHz, 12 clocks               0 wrong, 106.7 million words at each
+    175 MHz                                   2,033 wrong
+
+nextpnr estimates 83.50 MHz for every one of these builds, and the slowest path is
+inside the array. So this chip ran at about twice the estimate.
+
+The array clock is measured against the board's 25 MHz crystal. I also timed one long
+run on the Mac at each clock that passed, and that agreed to about 0.1%. With one wrong answer planted
+in the stored products, 1,000 passes reported it exactly 1,000 times.
+
+    MULT18X18D       16 / 156
+    DP16KD            6 / 208
+    TRELLIS_FF     2400 / 83640
+    TRELLIS_COMB   2358 / 83640
+
+### What broke
+
+My first compute-only mode checked every other tile and swapped which ones on each
+pass. At one of those swaps two checked tiles sat next to each other, 10 clocks apart,
+and a readout takes 16. The second cut the first one short. Simulation showed 90 words
+where I expected 96. It now checks every third tile, which leaves 30 clocks and still
+covers all 64 in three passes.
+
+I planted 14 bugs in the timer. The first version of the suite missed one, a reference
+count that was not reset between runs. It now catches all 14.
+
+### What I had to decide
+
+The FPGA checks the results, not the Mac. Sending them back would put the link in the
+way again.
+
+The published clock stays at nextpnr's estimate. 168.75 MHz is what one chip managed on
+a desk, and the estimate has to cover heat, low voltage and slower parts.
+
+The array has its own clock and the link stays at 25 MHz. A fast array clock then cannot
+break the link, so when results go wrong I still get to read the count.
+
+### Not covered
+
+Heat, voltage, long runs and other boards: each clock ran for a few seconds. The
+stored tiles are random, so a rarer pattern could fail at a lower clock than 175 MHz.
+The tiles come from block RAM, so this is the array's own rate and not that of a system
+that has to bring points in from a sensor.
