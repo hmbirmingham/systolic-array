@@ -884,3 +884,190 @@ The speed of the array on the board. 83 and 125 tiles/s measure the serial link.
 The 10 cycles per tile is still a simulation figure. The Fmax is a nextpnr
 estimate, and I have only run the design at 25 MHz. One board, one session, and
 CI has no board, so the check is run by hand.
+
+## 2026-12-21: a real lidar frame through the FPGA
+
+I sent one real lidar frame through the array on the ULX3S and built a mesh from
+what came back. All 19,200 points matched the reference bit for bit.
+
+The frame is a bathroom from Apple's ARKitScenes, recorded with an iPad Pro's
+lidar and cut down from 256x192 to 160x120. The Mac turns depth into points, the
+board does the 4x4 transform, and the Mac draws the mesh. The code and pictures
+are in [`explore/mesh`](../explore/mesh/README.md).
+
+### What I measured
+
+    points that differ from the reference    0 of 19,200
+    largest rounding error, Q5.10            0.73 mm
+    triangles in the mesh                    36,750
+    time for the frame                       38.5 s
+
+Before using the board I compared the lidar with a laser scanner over 115 frames.
+The median error is 17 mm and 90% of readings are within 34 mm.
+
+### What broke
+
+The walls came out rippled. I expected sensor noise, and it was my number format.
+Q7.8 stores a point in 3.9 mm steps, which tilts the triangles by a median of 8.0
+degrees at this grid size. Q5.10 brings that to 1.8. The made-up room did not show
+me this, because I was looking at position error, and 2.75 mm looked fine.
+
+My first count of missed edges was wrong. It said the lidar mesh joined 78.5% of
+the gaps the laser scanner sees, but it counted an edge one cell out of place as
+missed. Allowing one cell gives 57.8% at 256x192 and 47.5% at 160x120.
+
+### What I had to decide
+
+Points move to Q5.10 for room-sized scenes. They reach 32 m instead of 128 m, and
+the RTL does not change. ADR-0002 and the published benchmark stay at Q7.8, where
+the cloud extends to 64 m.
+
+The scan is not in the repo. It is Apple's data, so git ignores it and the README
+says where to get it.
+
+### Not covered
+
+One frame of one room. Apple processes this depth before saving it, so a bare
+sensor may be noisier. The lidar reads about 16 mm short and I do not know why.
+The 38.5 s is the serial link, not the array, whose speed on the board is still
+unmeasured.
+
+## 2026-12-21: many lidar frames into one room
+
+I joined 69 frames of the same scan into one mesh of the bathroom, on my Mac. The
+FPGA was not involved. The script is `explore/mesh/lidar_room.py`.
+
+### What I measured
+
+The distance between the same surface seen in two frames more than 5 s apart, on
+frames the fit never used. Medians:
+
+    nearest recorded position      14.8 mm
+    blended to the frame's time    12.5 mm
+    drift corrected                 5.3 mm
+
+The fit is not told which way is up, so I checked that separately. The floor went
+from 1.6 degrees off level to 0.2, and the two walls I measured from 0.7 and 0.8
+degrees off upright to 0.0 and 0.3. That check is not in the repo.
+
+### What broke
+
+The recorded positions drift. When the sensor came back to a wall, the wall
+appeared a second time.
+
+My first mesh had false surfaces wherever measured space met unmeasured space. Only
+58% of its area faced the sensor, which gave it away. A triangle now needs every
+corner of its grid cell to have been measured, and the figure is 95%.
+
+I first held frame one still while correcting the rest. That tipped the whole room,
+and the walls went from under 1 degree off upright to 1.4. I now shift the result back
+to the average recorded position.
+
+Two of the 71 frames had no trusted depth, one of them from the sensor starting up.
+The first one crashed the script. It now skips frames like that.
+
+### What I had to decide
+
+I fitted on every other frame and measured on the rest. Checking the fit on its own
+frames would have told me little.
+
+Averaging into a 2 cm grid smooths out noise and also anything smaller than the grid.
+
+### Not covered
+
+One small room. The correction uses the whole scan at once, so it does not work yet on
+frames as they arrive. I have not compared the finished room with the laser scanner, or
+checked what the mirror and window do to it. There are holes where the lidar never saw,
+and where I dropped uncertain readings. Sending all 69 frames through the board would
+take about 45 minutes at the speed of the current serial link.
+
+## 2026-12-21: a faster serial link, and the whole room through the FPGA
+
+The link to the board runs at 1M baud instead of 115,200. A lidar frame takes 3.2 s
+instead of 38.5. That made it practical to send all 69 frames of the room, and every
+point came back right.
+
+### What I measured
+
+Tiles per second on the board, every result bit-exact:
+
+                               115,200 baud    1M baud
+    one at a time                        83        499
+    3 at once, then wait                125          -
+    always 3 in flight                  174      1,480
+    always 4 in flight                    -      1,511
+
+A reply is 66 bytes, so the most the wire can carry is 175 tiles/s at 115,200 and 1,515
+at 1M. Both are now nearly full.
+
+The room, through `explore/mesh/lidar_room_fpga.py`:
+
+    points that differ from the reference    0 of 1,324,800
+    largest rounding error, Q5.10            0.89 mm
+    time on the link                         223 s for 69 frames
+    triangles, Mac against FPGA              73,646 and 73,610
+    distance between the two surfaces        0.06 mm median, 99% within 1.12 mm
+
+### What broke
+
+Nothing on the board. Two things were worse than they needed to be.
+
+My script sent three tiles, then waited for all three replies before sending more. The
+wire sat idle for part of every round. Keeping three in flight gave 174 tiles/s instead
+of 125 with no change to the FPGA.
+
+The tile tests ran at 2.5M baud, because simulating 115,200 took too long. So they never
+tested the rate I loaded. At 1M they are quick enough to run at the real rate, and now do.
+
+### What I had to decide
+
+1M baud, because it is exactly 25 clocks per bit at 25 MHz. The USB chip goes up to 3M,
+but 2M and 3M come to 12.5 and 8.33 clocks. Rounding those puts the bit time about 4%
+off, so they need a different clock first.
+
+Four tiles in flight. The board answers one while up to three wait, which is 198 of the
+256 bytes it can queue. More would risk dropping bytes.
+
+The board only does the 4x4 transform. The Mac corrects the drift and builds the mesh.
+
+### Not covered
+
+The speed of the array, which the link still hides. Live use: the lidar recorded 60
+frames a second and one takes 3.2 s to send. The scripts set 1M baud in a way that only
+works on macOS. This is the same one room, at 160x120 and not the full 256x192.
+
+## 2026-12-21: checking the room against the laser scanner
+
+I had only shown that the lidar frames agree with each other. Against a laser scanner the
+room has the right shape and is about 2% too small. This ran on my Mac, in
+`explore/mesh/lidar_room_check.py`.
+
+### What I measured
+
+The laser saw the basin end and the shower end. I laid my room on each as one rigid piece.
+Median distance to the laser surface, and best-fit size:
+
+                                    basin end          shower end
+    recorded positions              4.2 mm  -1.4%      7.1 mm  -1.3%
+    drift corrected                 4.7 mm  -1.8%      7.9 mm  -1.6%
+    and the lidar offset removed    3.2 mm  -0.5%      6.8 mm  -1.1%
+
+Correcting the drift made the frames agree and the match to the laser slightly worse. The
+lidar reads 15 mm short at one end and 21 mm at the other, which pulls the walls in. The
+last row corrects each end with the offset measured at the other.
+
+### What broke
+
+My first version compared the room with one corner of it. I had kept only the largest
+connected piece of the laser surface, so just 19% of my room had anything to compare with.
+That low share is what gave it away.
+
+Then I tried to tie the two ends together through small overlaps. The answers ranged from
+11 to 230 mm depending on which overlaps I used, because nearly all of them are flat floor.
+I dropped that and treat the ends separately. That trial is not in the repo.
+
+### Not covered
+
+The overall length and width, because nothing ties the two ends together. Most of the
+surface: the laser covers 16% of my room at one end and 21% at the other. The rest of the
+shrinkage, which I can't explain yet. The room in the repo does not have the offset removed.

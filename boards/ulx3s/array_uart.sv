@@ -3,7 +3,9 @@
 
 module array_uart #(
     parameter int CLK_HZ  = 25_000_000,
-    parameter int BAUD    = 115_200,
+    // Exactly 25 clocks per bit. 2M and 3M baud do not divide 25 MHz evenly.
+    // array_check.py has the same number.
+    parameter int BAUD    = 1_000_000,
     parameter int TIMEOUT = CLK_HZ / 10
 ) (
     input  logic       clk_25mhz,

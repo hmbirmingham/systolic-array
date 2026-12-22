@@ -5,6 +5,7 @@ decodes the reply with the same model. Bit times come from the baud rate, not
 from the RTL's divider, so a wrong divider fails here.
 """
 
+import os
 import random
 
 import cocotb
@@ -15,7 +16,7 @@ from cocotb.utils import get_sim_time
 from uart_model import decode, frame
 
 CLK_NS = 40
-BAUD = 115_200
+BAUD = int(os.environ.get("BAUD", 115_200))
 BIT_PS = round(1e12 / BAUD)
 
 

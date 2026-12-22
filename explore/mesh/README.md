@@ -1,13 +1,14 @@
 # Experiment: depth frame to mesh
 
-**Status: open.** Started 2026-12-13. Simulated on my Mac only. Nothing here has
-run on hardware.
+**Status: open.** Started 2026-12-13. Findings 1 to 4 use a made-up room, simulated
+on my Mac. Findings 5 to 9 use a real lidar scan, and in finding 8 the points were
+computed on the FPGA.
 
 **Question:** can one depth frame become a recognizable 3D mesh using the number
 format the 4x4 array already has, and what does that ask of the hardware around it?
 
-The scene is a made-up room (table, chair, ball, cabinet), so the true depth is
-known. The points come from `golden/transform_ref.py` in Q1.14 / Q7.8 (ADR-0002),
+The first scene is a made-up room (table, chair, ball, cabinet), so the true depth is
+known. Its points come from `golden/transform_ref.py` in Q1.14 / Q7.8 (ADR-0002),
 not from the RTL.
 
 ## Run it
@@ -17,6 +18,20 @@ Needs NumPy and Pillow. Full printed output is in [results.txt](results.txt).
     python3 explore/mesh/room_mesh.py     # clean depth, with and without the gap rule
     python3 explore/mesh/room_noise.py    # noise, comparing cleanup methods at 80x60
     python3 explore/mesh/room_sizes.py    # noise, 80x60 against 160x120, per object
+    python3 explore/mesh/lidar_mesh.py    # real lidar frame, checked against a laser scanner
+    python3 explore/mesh/lidar_fpga.py    # the same frame through the board
+    python3 explore/mesh/lidar_room.py    # many frames joined into one room
+    python3 explore/mesh/lidar_room_fpga.py    # the same room through the board, about 4 minutes
+    python3 explore/mesh/lidar_room_check.py   # the room against the laser scanner
+
+The lidar scripts need one scan from Apple's
+[ARKitScenes](https://github.com/apple/ARKitScenes), about 110 MB. I don't
+redistribute it. From its `raw/Validation/45261179` folder, put `lowres_depth.zip`,
+`confidence.zip`, `lowres_wide_intrinsics.zip`, `highres_depth.zip` and
+`lowres_wide.traj` in `explore/mesh/data/45261179/`. Apple's licence applies to the
+data. The two `fpga` scripts also need the array loaded on a ULX3S
+(`bash boards/ulx3s/array_uart.sh --load`), and the three `room` scripts need scikit-image
+and SciPy. Run `lidar_room.py` before the other two.
 
 ## What I found
 
@@ -62,6 +77,107 @@ four times the points (115.2 KB per frame) and about four times the triangles
 
 ![Grid sizes](room_sizes.png)
 
+### With a real lidar scan
+
+The scan is a bathroom recorded with an iPad Pro's lidar, 256x192 cells per frame.
+115 of its frames also have depth from a separate laser scanner, which I use as the
+reference. The mesh is one frame, 2877.116.
+
+**5. The point format was too coarse.** Q7.8 stores points in 3.9 mm steps, and that
+puts a ripple on flat walls. The format is only a choice of where the point sits in
+the same 16 bits, so changing it needs no RTL change. Triangle tilt caused by rounding,
+at 160x120:
+
+| Point format | Reach | Step | Median tilt | 90% within |
+|---|---|---|---|---|
+| Q7.8 | 128 m | 3.91 mm | 8.0° | 22.8° |
+| Q6.9 | 64 m | 1.95 mm | 4.2° | 10.8° |
+| Q5.10 | 32 m | 0.98 mm | 1.8° | 4.7° |
+| Q4.11 | 16 m | 0.49 mm | 1.0° | 2.4° |
+
+![Lidar mesh](lidar_mesh.png)
+
+**6. This depth is much cleaner than I assumed.** Cell-to-cell noise is about 0.06% of
+the distance, against the 1 to 4% I made up, and no readings are missing. Against the
+laser scanner the median error is 17 mm and 90% of readings are within 34 mm, over 4.9
+million readings from 0.3 to 3.1 m. Most of that is a steady offset: the lidar reads
+about 16 mm short. I can't tell whether that is the sensor or how the two scans were
+lined up. Apple also processes this depth before saving it, so a bare sensor may be
+noisier.
+
+**7. Edges are the weak spot.** The gap rule cuts only 0.34% of the good surface. But
+at 160x120, 47.5% of the gaps the laser scanner sees have no gap in the lidar mesh
+within one cell, because the lidar blurs depth across the edges of objects.
+
+**8. The FPGA gives the same points.** I sent the 160x120 frame through the array on a
+ULX3S in Q5.10. All 19,200 points matched the reference bit for bit, and the largest
+rounding error was 0.73 mm. The Mac still turns depth into points and draws the mesh;
+the board does the 4x4 transform. The frame took 38.5 s, nearly all of it the serial
+link. With a faster link it takes 3.2 s (finding 10).
+
+![Mesh from the FPGA's points](lidar_fpga.png)
+
+**9. Many frames join into one room, once the drift is corrected.** I took 71 frames
+over 35 s and used 69; the other two have no trusted depth. The scan records where the
+sensor was about 10 times a second, and those positions drift, so a wall seen again later
+lands in a second place. Two fixes: work out the position at each frame's exact time,
+then nudge the frames until shared surfaces meet. Half the frames did the fitting. This
+is measured on the other half, as the distance between the same surface in two frames:
+
+| Positions | Within 5 s, median | More than 5 s apart, median | More than 5 s, 90% within |
+|---|---|---|---|
+| Nearest recorded | 8.2 mm | 14.8 mm | 34.6 mm |
+| Blended to the frame's time | 5.6 mm | 12.5 mm | 29.4 mm |
+| Drift corrected | 5.9 mm | 5.3 mm | 16.7 mm |
+
+Correcting drift makes the frames close in time no better, 5.9 mm against 5.6. All of
+its gain is on places seen again later. This is how well the frames agree with each other,
+not how accurate the room is. Finding 11 checks that.
+
+The room is 71,412 triangles on a 2 cm grid. This ran on the Mac only.
+
+![One room from many frames](lidar_room.png)
+
+**10. The whole room works through the FPGA too.** I sent all 69 frames through the array
+at 160x120, using the corrected positions from finding 9. All 1,324,800 points matched the
+reference bit for bit. I built the room twice from the same frames, once with points moved
+by the Mac in floating point and once with the board's:
+
+| | Mac, floating point | FPGA, 16-bit |
+|---|---|---|
+| Triangles in the bathroom | 73,646 | 73,610 |
+| Largest error on a point | reference | 0.89 mm |
+| Distance between the two surfaces | reference | 0.06 mm median, 99% within 1.12 mm |
+
+That is far below the 5 mm the frames themselves disagree by, so the 16-bit format is not
+what limits this room. The Mac still turns depth into points, corrects the drift and builds
+the mesh.
+
+It took 223 s, or 3.2 s per frame. The serial link now runs at 1M baud instead of 115,200
+and is still the limit. The lidar recorded 60 frames a second, so this is nowhere near live.
+
+![The room from the FPGA's points](lidar_room_fpga.png)
+
+**11. The room is about 2% too small, and correcting the drift did not make it more
+accurate.** The laser scanner saw the two ends of the room. At each end I joined its frames
+using only the laser's surfaces, then laid my room on top as one rigid piece. What is left
+over is error in my room:
+
+| Room | Basin end, median | Basin end, size | Shower end, median | Shower end, size |
+|---|---|---|---|---|
+| Recorded positions | 4.2 mm | -1.4% | 7.1 mm | -1.3% |
+| Drift corrected | 4.7 mm | -1.8% | 7.9 mm | -1.6% |
+| Drift corrected, lidar offset removed | 3.2 mm | -0.5% | 6.8 mm | -1.1% |
+
+The lidar reads short, 15 mm at the basin and 21 mm at the shower, so walls land too close
+and the room shrinks. In the last row each end uses the offset measured at the other end,
+and both improve. That explains part of the shrinkage. I don't know what causes the rest.
+
+The laser's own frames agree to 0.6 and 0.9 mm. When I made my room 1% bigger on purpose,
+the check measured about 1% bigger. It covers only 16% of my room at one end and 21% at the
+other, and no laser frame ties the ends together, so I can't check the overall length or
+width.
+
 ## What this means for the design
 
 Decided:
@@ -73,8 +189,11 @@ Where the results point, not final while this is open:
 | Decision | Leaning | Evidence | What would change it |
 |---|---|---|---|
 | Grid size | 160x120, kept as a setting | Finding 4 | The display can't draw about 37,000 triangles fast enough |
-| Depth cleanup | One 3x3 median before the array | Finding 3 | A real sensor is clean enough without it, or loses too many edges with it |
+| Point format | Q5.10 instead of Q7.8 | Findings 5 and 10 | A scene that reaches past 32 m |
+| Depth cleanup | None for depth like this scan's. One 3x3 median if the sensor is noisy | Findings 3 and 6 | Noise measured on the sensor I end up using |
+| Sensor offset | Measure it and add it back before building the mesh | Finding 11 | The sensor I use has no steady offset |
 | Averaging frames | Leave out | It should smear when anything moves, which I have not tested | Surfaces are still too rough with a still sensor |
+| Joining frames | Correct the drift, then average into a grid | Finding 9, but see 11 | It is too slow or too big for the display board |
 | Joining points | Grid neighbors plus the gap rule | Finding 2 | A sensor that doesn't give a regular grid |
 | Extra hardware | Depth-to-point step before the array, about two multiplies per point | The array only does the matrix step | Nothing so far |
 
@@ -85,17 +204,32 @@ That is 1 to 2% of an LFE5U-85F's logic.
 ## Still open
 
 - [ ] How fast can the display board draw each grid size?
-- [ ] How noisy is a real sensor? The 1 to 4% noise, 2% missing cells and blurred edges
-      are my assumptions, not measurements.
+- [ ] How noisy is a bare sensor? Finding 6 covers depth that Apple had already processed.
+- [ ] Can the mesh find the gaps the lidar blurs over?
+- [ ] Where does the 16 mm offset come from? It explains part of why the room is too small
+      (finding 11).
+- [ ] What causes the rest of the shrinkage?
+- [x] Do many frames line up into one room? Yes, after correcting drift (finding 9).
+- [ ] Can drift be corrected as frames arrive? Finding 9 uses the whole scan at once.
+- [ ] What do the mirror and window do to the mesh?
 - [ ] Does a simple hardware median still work with missing readings? Mine skips them.
       Filling each one with the last good reading is cheaper, but untested.
 - [ ] What does the median really cost once synthesized?
-- [ ] Does the RTL give the same points as the Python reference on this scene?
+- [ ] What link can carry frames live? Even 1M baud takes 3.2 s for one (finding 10).
+- [x] Does the RTL give the same points as the Python reference? Yes, on the board, for one
+      real frame (finding 8) and for the whole room (finding 10).
 
 **I'll close this when** a saved scene shows up on the display as a recognizable mesh and
-the FPGA's points match the ones calculated here.
+the FPGA's points match the ones calculated here. The second half is done.
 
 ## Log
 
 - **2026-12-13:** Built the clean mesh, added the gap rule, then tested noise, cleanup and
   grid size. Started out leaning to 80x60 and moved to 160x120 after finding 4.
+- **2026-12-21:** Moved to a real lidar scan. The ripple on the walls turned out to be the
+  number format, so I moved the points to Q5.10. Ran the frame through the array on the board.
+- **2026-12-21:** Joined 69 frames into one room. The recorded positions drift, so I added a
+  correction and checked it on frames it had not used.
+- **2026-12-21:** Raised the serial link to 1M baud and ran all 69 frames through the board.
+- **2026-12-21:** Checked the room against the laser scanner. The shape holds, but it is about
+  2% too small.

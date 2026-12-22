@@ -7,6 +7,10 @@ VERILOG_SOURCES = $(RTL_DIR)/uart_rx.sv $(RTL_DIR)/uart_tx.sv \
 
 COMPILE_ARGS += -g2012
 
+# `make BAUD=1000000` checks the rate array_uart uses.
+export BAUD ?= 115200
+COMPILE_ARGS += -Puart_echo.BAUD=$(BAUD)
+
 export PYTHONPATH := $(realpath ../../golden):$(PYTHONPATH)
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
