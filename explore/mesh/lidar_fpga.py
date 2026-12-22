@@ -20,22 +20,17 @@ from room_mesh import OUT, draw, label
 from transform_ref import Format, dequantize, quantize_points, quantize_transform, tiles, transform_exact, transform_fixed
 
 sys.path.insert(0, str(OUT.parents[1] / "boards" / "ulx3s"))
-from array_check import exchange, open_port  # noqa: E402
-from tile_protocol import REPLY_LEN, decode_reply, encode_request  # noqa: E402
+from array_check import BAUD, open_port, stream  # noqa: E402
+from tile_protocol import decode_reply, encode_request  # noqa: E402
 
 FMT = Format(14, 10)    # 1 mm steps, 32 m reach
 W, H = 160, 120
-BATCH = 3               # requests in flight. The board queues 256 bytes, almost four.
 
 
 def run_on_board(fd, matrix, points):
     """Transform (4, N) quantized points, four per tile. Returns (4, N) words."""
-    blocks, out = [b for b, _ in tiles(points)], []
-    for n in range(0, len(blocks), BATCH):
-        group = blocks[n:n + BATCH]
-        got = exchange(fd, b"".join(encode_request(matrix, b) for b in group), REPLY_LEN * len(group))
-        out += [decode_reply(got[i * REPLY_LEN:(i + 1) * REPLY_LEN]) for i in range(len(group))]
-    return np.hstack(out)[:, :points.shape[1]]
+    replies = stream(fd, [encode_request(matrix, b) for b, _ in tiles(points)])
+    return np.hstack([decode_reply(r) for r in replies])[:, :points.shape[1]]
 
 
 def main():
@@ -50,7 +45,7 @@ def main():
 
     matrix, w_scale = quantize_transform(pose, FMT)
     points = quantize_points(cam, FMT, w_scale)
-    fd = open_port(ports[0])
+    fd = open_port(ports[0], BAUD)
     start = time.monotonic()
     try:
         board = run_on_board(fd, matrix, points)

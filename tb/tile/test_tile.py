@@ -17,7 +17,7 @@ from transform_ref import (
 from uart_model import decode, frame
 
 CLK_NS = 40
-BIT_NS = 400
+BIT_NS = 1000  # 1M baud, set here and not read from the RTL
 BYTE_NS = 10 * BIT_NS
 TIMEOUT_NS = 2000 * CLK_NS
 LO, HI = -(2**15), 2**15 - 1

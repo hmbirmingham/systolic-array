@@ -7,23 +7,30 @@ Standard library only, so it runs without the venv.
 """
 
 import argparse
+import fcntl
 import glob
 import os
 import random
 import select
+import struct
 import sys
 import termios
 import time
 import tty
 
 
-def open_port(path: str) -> int:
+IOSSIOSPEED = 0x80085402  # macOS: set a rate that termios has no constant for
+
+
+def open_port(path: str, baud: int = 115_200) -> int:
     fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     tty.setraw(fd)
     attrs = termios.tcgetattr(fd)
     attrs[2] |= termios.CLOCAL | termios.CREAD
     attrs[4] = attrs[5] = termios.B115200
     termios.tcsetattr(fd, termios.TCSANOW, attrs)
+    if baud != 115_200:
+        fcntl.ioctl(fd, IOSSIOSPEED, struct.pack("Q", baud))
     time.sleep(0.1)
     termios.tcflush(fd, termios.TCIOFLUSH)
     return fd
