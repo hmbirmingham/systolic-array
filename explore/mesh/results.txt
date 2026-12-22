@@ -1,0 +1,133 @@
+== room_mesh.py
+80x60: 4800 points, 8792 of 9322 triangles kept
+   array error: max 2.44 mm (bound 5.63 mm), accumulator 25 of 31 bits
+   squares on one surface wrongly dropped: 0 of 4287
+   squares spanning two surfaces still joined: 109 of 374
+   size: depth 9600 bytes, points 28800 bytes; array cycles/frame at 4 per point: 19200
+160x120: 19200 points, 36786 of 37842 triangles kept
+   array error: max 2.54 mm (bound 5.63 mm), accumulator 25 of 31 bits
+   squares on one surface wrongly dropped: 0 of 18145
+   squares spanning two surfaces still joined: 248 of 776
+   size: depth 38400 bytes, points 115200 bytes; array cycles/frame at 4 per point: 76800
+
+== room_noise.py
+20 random runs each; good squares 4396, true gaps 265
+ noise       cleanup  holes %  false joins %  depth err mm  tilt err deg
+  0.0%           raw     13.6            6.0           0.0           0.0
+  0.0%        median      3.3           22.7           0.0           0.0
+  0.0%      avg of 4      5.9           14.4           0.0           0.0
+  0.0%  median+avg 4      2.9           21.8           0.0           0.0
+  0.5%           raw     13.8            6.2          11.8          17.1
+  0.5%        median      3.2           23.2           7.5           8.5
+  0.5%      avg of 4      6.0           14.2           6.0           9.2
+  0.5%  median+avg 4      2.9           22.1           4.0           4.8
+    1%           raw     14.0            6.2          23.3          31.6
+    1%        median      3.2           23.6          13.9          14.6
+    1%      avg of 4      6.1           13.9          12.1          17.6
+    1%  median+avg 4      2.9           22.5           7.3           8.3
+    2%           raw     16.6            6.0          45.5          51.3
+    2%        median      3.5           25.1          23.9          22.0
+    2%      avg of 4      6.4           13.1          23.9          32.1
+    2%  median+avg 4      3.0           24.0          12.8          13.5
+    3%           raw     28.9            5.7          64.3          62.1
+    3%        median      3.7           26.3          32.8          28.9
+    3%      avg of 4      7.3           12.3          35.2          43.3
+    3%  median+avg 4      3.0           25.4          17.2          17.8
+
+== room_sizes.py
+percent of each object's squares that are kept AND within 10 cm of the true depth
+    grid noise   cleanup holes% joins% err mm  tilt  table top  table legs  chair seat+back  chair legs  ball
+80x60 squares per object: {'table top': 126, 'table legs': 31, 'chair seat+back': 130, 'chair legs': 12, 'ball': 36}
+  80x60     1%      none   14.0    6.2   23.3  31.6         28          15               66          18    61
+  80x60     1%    median    3.2   23.6   13.9  14.6         51          24               77          25    71
+  80x60     1% median x2    2.8   30.7   12.7  11.8         49          20               75          24    69
+  80x60     2%      none   16.6    6.0   45.5  51.3         19          13               47          10    33
+  80x60     2%    median    3.5   25.1   23.9  22.0         47          20               75          21    65
+  80x60     2% median x2    2.9   32.2   20.9  16.2         47          16               73          18    63
+  80x60     4%      none   46.9    5.2   77.7  67.3          6           4               11           3     4
+  80x60     4%    median    4.4   27.0   41.8  35.2         33          14               60          10    43
+  80x60     4% median x2    3.3   34.9   35.8  24.9         34          11               60          10    45
+160x120 squares per object: {'table top': 574, 'table legs': 212, 'chair seat+back': 563, 'chair legs': 108, 'ball': 174}
+ 160x120    1%      none   10.4    6.7   22.8  49.8         79          57               80          52    77
+ 160x120    1%    median    1.4   16.7   11.3  20.4         89          75               91          78    87
+ 160x120    1% median x2    1.2   19.4   10.0  15.1         89          78               91          81    87
+ 160x120    2%      none   11.4    6.4   45.0  66.8         65          43               59          43    43
+ 160x120    2%    median    1.4   19.3   20.2  32.9         88          71               90          74    86
+ 160x120    2% median x2    1.2   22.3   17.0  22.4         88          73               90          77    86
+ 160x120    4%      none   41.6    5.2   76.3  77.1         16          11               13          10     7
+ 160x120    4%    median    1.6   22.2   38.2  50.6         77          55               78          55    63
+ 160x120    4% median x2    1.2   25.8   30.6  36.8         82          59               84          59    74
+
+
+== lidar_mesh.py
+frame 2877.116: 0.62 to 2.17 m, pose 16 ms away
+256x192: 49152 points, 95828 of 97410 triangles kept, number format error max 2.76 mm (bound 3.04 mm), accumulator 24 of 31 bits
+160x120: 19200 points, 36750 of 37842 triangles kept, number format error max 2.75 mm (bound 3.04 mm), accumulator 24 of 31 bits
+80x60: 4800 points, 8706 of 9322 triangles kept, number format error max 2.65 mm (bound 3.04 mm), accumulator 24 of 31 bits
+
+point format at 160x120: reach, step, triangle tilt from rounding (median, 90%)
+  Q7.8     128 m   3.91 mm    8.0 deg   22.8 deg
+  Q6.9      64 m   1.95 mm    4.2 deg   10.8 deg
+  Q5.10     32 m   0.98 mm    1.8 deg    4.7 deg
+  Q4.11     16 m   0.49 mm    1.0 deg    2.4 deg
+
+against the laser scanner, 115 frames, 4888671 readings, 0.30 to 3.12 m
+  confidence   share   median error   90% within   average offset (median)
+  all        100.0%      17.0 mm      34.0 mm     -16.0 mm
+  high        95.9%      17.0 mm      32.0 mm     -16.0 mm
+  medium       3.4%      26.0 mm     141.0 mm     -15.0 mm
+  low          0.7%      37.0 mm     193.0 mm     -17.0 mm
+  squares the laser keeps but the lidar drops: 0.34% of 4656156
+  gaps the laser sees with no lidar gap within one cell, 256x192: 57.8% of 29618
+  gaps the laser sees with no lidar gap within one cell, 160x120: 47.5% of 20405
+  gaps the laser sees with no lidar gap within one cell, 80x60: 30.0% of 10820
+  cell-to-cell noise, median frame: 0.062% of depth
+  missing readings: 0.00%
+  median error per frame: 9.0 to 28.0 mm, this frame 24.0 mm
+
+== lidar_fpga.py
+160x120 frame, 19200 points in 4800 tiles, 38.5 s over serial
+points from the board that differ from the reference: 0
+largest error against floating point: 0.73 mm
+mesh: 36750 triangles, picture identical to the one from the Mac's points: True
+
+== lidar_room.py
+69 of 71 frames used, over 35 s
+distance between the same surface in two frames, on frames the fit never used
+  nearest recorded position  within 5 s      65 pairs  median   8.2 mm  90%  26.0 mm
+  nearest recorded position  more than 5 s   49 pairs  median  14.8 mm  90%  34.6 mm
+  blended position           within 5 s      65 pairs  median   5.6 mm  90%  16.2 mm
+  blended position           more than 5 s   48 pairs  median  12.5 mm  90%  29.4 mm
+  drift corrected            within 5 s      65 pairs  median   5.9 mm  90%  16.0 mm
+  drift corrected            more than 5 s   49 pairs  median   5.3 mm  90%  16.7 mm
+largest correction to a position: 58 mm
+one: 15087 triangles, grid 91x88x69 at 20 mm
+blended: 89683 triangles, grid 241x156x144 at 20 mm
+aligned: 89794 triangles, grid 240x155x145 at 20 mm
+the bathroom itself is 71412 of 89794 triangles
+
+== lidar_fpga.py, serial link at 1M baud
+160x120 frame, 19200 points in 4800 tiles, 3.2 s over serial
+points from the board that differ from the reference: 0
+largest error against floating point: 0.73 mm
+mesh: 36750 triangles, picture identical to the one from the Mac's points: True
+
+== lidar_room_fpga.py
+69 frames of 160x120, 1324800 points, 223 s over serial, 3.22 s per frame, slowest 3.37 s
+points from the board that differ from the reference: 0
+largest error against floating point: 0.89 mm
+Points moved by the Mac, floating point: 73646 triangles in the bathroom
+Points moved by the FPGA, 16-bit: 73610 triangles in the bathroom
+distance between the two rooms: median 0.06 mm, 90% 0.19 mm, 99% 1.12 mm
+
+== lidar_room_check.py
+basin end: 30 laser frames, which agree to 0.61 mm. The lidar reads 15 mm short here. 16% of the lidar room has a laser surface
+  recorded positions                   median  4.2 mm  90%  18.1 mm  size  -1.4%
+  drift corrected                      median  4.7 mm  90%  21.8 mm  size  -1.8%
+  and 21 mm added to every reading     median  3.2 mm  90%   9.6 mm  size  -0.5%
+  planted error: drift corrected, +1%  median  3.8 mm  90%  12.8 mm  size  -0.8%
+shower end: 27 laser frames, which agree to 0.90 mm. The lidar reads 21 mm short here. 21% of the lidar room has a laser surface
+  recorded positions                   median  7.1 mm  90%  21.9 mm  size  -1.3%
+  drift corrected                      median  7.9 mm  90%  23.8 mm  size  -1.6%
+  and 15 mm added to every reading     median  6.8 mm  90%  20.5 mm  size  -1.1%
+  planted error: drift corrected, +1%  median  5.9 mm  90%  17.8 mm  size  -0.7%

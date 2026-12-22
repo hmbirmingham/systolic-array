@@ -1,9 +1,9 @@
 # systolic-array
 
 A parameterized 4x4 systolic array in SystemVerilog, verified with cocotb,
-synthesized with Yosys and placed and routed with nextpnr for an ECP5. v1 is
-simulation only; nothing has run on an FPGA, and no hardware bring-up until
-summer 2027.
+synthesized with Yosys and placed and routed with nextpnr for an ECP5. It runs on
+a ULX3S board (LFE5U-85F), matches the golden model bit for bit, and transforms
+20.8 million points per second at 83 MHz ([On hardware](#on-hardware)).
 
 The 4x4 shape is deliberate. Point cloud transforms are 4x4 homogeneous matrix
 multiplies, so the array maps onto a real workload rather than an arbitrary
@@ -14,9 +14,10 @@ silicon.
 
 | Path | Contents |
 |---|---|
-| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper) |
+| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper), `tile_host.sv` (runs tiles from a byte stream), `array_timer.sv` (times the array on the chip), UART and FIFO |
 | `tb/` | cocotb testbenches per block, `sim.mk`, Linux tool shims |
 | `golden/` | NumPy reference models |
+| `boards/ulx3s/` | Board designs, pin files, build scripts, the checks that run against the board, and their reports |
 | `synth/` | `run.sh` (Yosys cell counts, then place and route), `pnr.sh`, the ECP5 constraint file, and the committed reports |
 | `docs/` | `BUILD_LOG.md`, architecture decision records |
 
@@ -198,8 +199,61 @@ cycle, not clock speed.
 Two caveats. The MCU figure scales a cycle count measured at 16 MHz with zero
 flash wait states up to 100 MHz, where the F411 needs three and would depend on
 the ART accelerator to sustain it — so 1.11 Mpoint/s is generous to the MCU.
-And nothing here has run on an FPGA; these are nextpnr's post-route timing
-estimates, not measurements on a board.
+And the clock on the array's side is nextpnr's post-route timing estimate for a
+25F. I have since run the array on an 85F at 83.33 MHz and measured 20.8 Mpoint/s
+with every tile read out and 33.3 Mpoint/s compute only ([Speed](#speed)).
+
+### On hardware
+
+The array at `DATA_W=16` on a ULX3S v3.0.8, clocked at 25 MHz. A Mac sends
+operands over USB serial and compares every result with the golden model.
+
+| Check | Result |
+|---|---|
+| 1,000 random tiles, full int16 range | all bit-exact |
+| 6,000 tiles, 4 in flight | all bit-exact |
+| 4x4 transform, 256 points within 8 m | bit-exact, 2.65 mm worst error (bound 9.37 mm) |
+| Request with one bit flipped | refused |
+| A real room, 69 lidar frames, 1,324,800 points in Q5.10 | all bit-exact ([`explore/mesh`](explore/mesh/README.md)) |
+
+This shows the arithmetic is right on the chip. It does not show the array's
+speed: the 1,511 tiles per second I get is what the serial link can carry at 1M
+baud. [Speed](#speed) is measured without the link. Like the MCU baseline, both are
+board runs and not CI figures. With the board plugged in:
+
+```bash
+bash boards/ulx3s/array_uart.sh --load   # SRAM only, gone at power-off
+.venv/bin/python boards/ulx3s/array_check.py
+```
+
+`array_check.py` runs every row but the last.
+
+### Speed
+
+`array_timer` keeps 64 tiles and their correct products on the chip, runs them in a
+loop with no gaps, checks the results itself and counts clocks. Only the setup and
+the final counts cross the serial link.
+
+| Array clock | Every tile read out | Compute only | Wrong words |
+|---|---|---|---|
+| 25 MHz | 6.25 Mpoint/s | 10.0 Mpoint/s | 0 |
+| **83.33 MHz** | **20.8 Mpoint/s** | 33.3 Mpoint/s | 0 |
+| 168.75 MHz | 42.2 Mpoint/s | 67.5 Mpoint/s | 0 |
+| 175 MHz | | | 2,033 of 106.7 million |
+
+A tile takes 16 clocks with readout and 10 without, as in simulation. Compute only
+reads out every third tile, because a readout takes 16 clocks and a tile takes 10.
+
+**83 MHz is the figure I stand behind.** nextpnr estimates 83.50 MHz for this
+design, and that allows for heat, low voltage and a slow part. Passing at 168.75
+MHz is one board on a desk, for a few seconds. It says how much margin this chip
+has, not what the design guarantees. All 13 clocks I tried are in
+[`boards/ulx3s/reports/array_speed.txt`](boards/ulx3s/reports/array_speed.txt).
+
+```bash
+bash boards/ulx3s/array_speed.sh 83.33 --load   # SRAM only
+.venv/bin/python boards/ulx3s/array_speed_check.py
+```
 
 ## Setup
 
@@ -208,7 +262,7 @@ Toolchain versions and the macOS and Linux traps are in
 
 ```bash
 source env.sh          # venv ahead of OSS CAD Suite, platform-correct ICARUS_BIN_DIR
-cd tb/array && make    # or tb/pe, tb/top, tb/transform
+cd tb/array && make    # or any other directory under tb/
 bash synth/run.sh      # from the repo root: cell counts, then place and route
 SKIP_PNR=1 bash synth/run.sh   # cell counts only, seconds rather than minutes
 ```
