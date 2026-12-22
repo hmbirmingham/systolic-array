@@ -1,9 +1,9 @@
 # systolic-array
 
 A parameterized 4x4 systolic array in SystemVerilog, verified with cocotb,
-synthesized with Yosys and placed and routed with nextpnr for an ECP5. v1 is
-simulation only; nothing has run on an FPGA, and no hardware bring-up until
-summer 2027.
+synthesized with Yosys and placed and routed with nextpnr for an ECP5. The array
+is simulation only. A blink test runs on a ULX3S board (LFE5U-85F); the array
+has not run on hardware yet.
 
 The 4x4 shape is deliberate. Point cloud transforms are 4x4 homogeneous matrix
 multiplies, so the array maps onto a real workload rather than an arbitrary
