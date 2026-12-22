@@ -11,6 +11,16 @@ import numpy as np
 from PIL import Image
 
 
+def rotation(a):
+    """Axis-angle vector to a 3x3 matrix."""
+    th = np.linalg.norm(a)
+    if th < 1e-12:
+        return np.eye(3)
+    x, y, z = a / th
+    K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K
+
+
 class Scan:
     def __init__(self, scan="45261179"):
         self.scan = scan
@@ -53,16 +63,30 @@ class Scan:
         return ref[np.ix_(v, u)]
 
     def camera_to_world(self, t):
-        """Nearest recorded pose and how old it is in seconds. World is z up.
-
-        The file stores world to camera as an axis-angle rotation and a translation.
-        """
+        """Nearest recorded pose and how old it is in seconds. World is z up."""
         k = np.abs(self.traj[:, 0] - float(t)).argmin()
-        a, tr = self.traj[k, 1:4], self.traj[k, 4:7]
-        th = np.linalg.norm(a)
-        x, y, z = a / th
-        K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
-        R = np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K
+        return self._pose(k), abs(self.traj[k, 0] - float(t))
+
+    def camera_to_world_between(self, t):
+        """Pose at time t, blended from the recorded poses on either side."""
+        t = float(t)
+        k = np.searchsorted(self.traj[:, 0], t) - 1
+        if not 0 <= k < len(self.traj) - 1:
+            raise ValueError(f"no recorded pose around {t}")
+        a, b = self._pose(k), self._pose(k + 1)
+        f = (t - self.traj[k, 0]) / (self.traj[k + 1, 0] - self.traj[k, 0])
+        turn = a[:3, :3].T @ b[:3, :3]
+        angle = np.arccos(np.clip((np.trace(turn) - 1) / 2, -1, 1))
+        axis = np.array([turn[2, 1] - turn[1, 2], turn[0, 2] - turn[2, 0], turn[1, 0] - turn[0, 1]])
+        axis /= max(np.linalg.norm(axis), 1e-12)
+        out = np.eye(4)
+        out[:3, :3] = a[:3, :3] @ rotation(axis * angle * f)
+        out[:3, 3] = (1 - f) * a[:3, 3] + f * b[:3, 3]
+        return out
+
+    def _pose(self, k):
+        """The file stores world to camera as an axis-angle rotation and a translation."""
+        R, tr = rotation(self.traj[k, 1:4]), self.traj[k, 4:7]
         m = np.eye(4)
         m[:3, :3], m[:3, 3] = R.T, -R.T @ tr
-        return m, abs(self.traj[k, 0] - float(t))
+        return m
