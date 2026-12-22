@@ -152,7 +152,8 @@ def fuse(frames, poses):
         q = q[idx]
         u = np.rint(q[:, 0] / q[:, 2] * fx + cx).astype(int)
         v = np.rint(q[:, 1] / q[:, 2] * fy + cy).astype(int)
-        ok = (u >= 0) & (u < 256) & (v >= 0) & (v < 192)
+        h, w = f.z.shape
+        ok = (u >= 0) & (u < w) & (v >= 0) & (v < h)
         idx, u, v, z = idx[ok], u[ok], v[ok], q[ok, 2]
         d = f.z[v, u] - z
         ok = f.good[v, u] & (d > -band)
