@@ -150,3 +150,61 @@ points from the board that differ from the reference: 0
 largest error against floating point: 0.62 mm
 room from the board: 73676 triangles, from floating point: 73646
 distance between the two rooms: median 0.02 mm, 99% 0.13 mm
+
+== lidar_changes.py
+354 frames over 35 s, 100 ms apart
+clean points a frame (high confidence, away from edges): 15805
+the link carries 10 KB a frame
+
+                                     points       bitmap + depth   same, all   same, recorded
+cube  frames     memory  skipped    KB   late       KB   late      points       positions
+  2 cm    1    1687.5 KB   92.3%    8.9   3.7 s    5.4   0.8 s     6.6 KB       5.5 KB
+  2 cm    3    3375.0 KB   80.9%   22.0  45.1 s    9.7   3.0 s    11.8 KB      10.4 KB
+  2 cm    5    5062.5 KB   71.8%   32.5  81.4 s   13.2  13.9 s    15.9 KB      14.4 KB
+  2 cm   10    6750.0 KB   53.8%   53.2 153.5 s   20.1  37.2 s    23.9 KB      22.1 KB
+  5 cm    1     108.0 KB   96.8%    3.6   1.4 s    3.6   0.4 s     4.1 KB       3.6 KB
+  5 cm    3     216.0 KB   89.6%   12.0  12.3 s    6.4   1.4 s     7.3 KB       6.6 KB
+  5 cm    5     324.0 KB   83.0%   19.6  38.0 s    8.9   2.7 s    10.1 KB       9.3 KB
+  5 cm   10     432.0 KB   67.6%   37.3  98.9 s   14.8  19.9 s    16.4 KB      15.6 KB
+ 10 cm    1      13.5 KB   98.5%    1.7   1.0 s    3.0   0.4 s     3.2 KB       3.0 KB
+ 10 cm    3      27.0 KB   93.6%    7.4   3.9 s    4.9   0.9 s     5.2 KB       4.9 KB
+ 10 cm    5      40.5 KB   88.2%   13.6  18.5 s    6.9   1.6 s     7.3 KB       7.0 KB
+ 10 cm   10      54.0 KB   75.0%   28.8  70.3 s   12.0  11.1 s    12.7 KB      12.2 KB
+ 20 cm    1       1.7 KB   99.3%    0.8   1.0 s    2.7   0.4 s     2.8 KB       2.7 KB
+ 20 cm    3       3.4 KB   96.6%    3.9   2.8 s    3.7   0.9 s     3.9 KB       3.7 KB
+ 20 cm    5       5.1 KB   93.0%    8.1   6.4 s    5.1   1.4 s     5.3 KB       5.1 KB
+ 20 cm   10       6.7 KB   83.0%   19.6  39.4 s    8.9   4.0 s     9.1 KB       9.0 KB
+
+room from everything: 173483 triangles
+room from                       triangles  still there   extra   apart, median    99%
+everything, 5 frames a second     155247      90.2%      0.9%       1.17 mm    13.38 mm
+2 cm cubes, 3 frames              165670      93.2%      2.1%       1.68 mm    16.08 mm
+5 cm cubes, 3 frames              104988      60.8%     11.3%       4.22 mm    18.37 mm
+5 cm cubes, 5 frames              157877      87.8%      4.9%       2.68 mm    17.27 mm
+5 cm cubes, 10 frames             171570      96.9%      1.6%       0.92 mm    15.32 mm
+10 cm cubes, 10 frames            155178      88.4%      3.7%       1.58 mm    16.88 mm
+
+== lidar_moves.py
+354 frames, box moved after frame 141, link carries 10 KB a frame
+
+scene   rule           KB a frame   late   packed   late   room there  extra  old box left  new box there
+still   everything        34.0     85.1 s   34.1   85.5 s     100.0%    0.0%
+still   counts only        9.7      3.0 s    8.5    2.5 s      92.6%    2.3%
+still   look through      10.3      3.9 s    9.1    2.7 s      94.1%    0.9%
+a to b  everything        34.0     84.9 s   34.1   85.3 s     100.0%    0.1%        0.0%        100.1%
+a to b  counts only        9.8      3.1 s    8.5    2.5 s      92.3%    2.8%       38.3%         81.0%
+a to b  look through      10.3      4.1 s    9.2    2.7 s      93.8%    1.1%        1.1%         81.1%
+b to a  everything        34.0     85.0 s   34.1   85.4 s     100.0%    0.0%        0.0%         94.3%
+b to a  counts only        9.8      3.1 s    8.5    2.5 s      92.5%    2.6%       37.9%         94.5%
+b to a  look through      10.3      4.0 s    9.1    2.7 s      94.0%    1.2%        5.8%         94.5%
+
+look through, with lost messages                    still scene           a to b        b to a
+                                                  packed KB  room there   old   new     old   new
+1% of rows             sender never told             9.1      93.4%     1.1%   82%    5.8%   86%
+1% of rows             sender told what was lost     9.1      93.4%     1.1%   82%    5.8%   86%
+5% of rows             sender never told             9.1      90.6%     1.3%   71%    4.5%   54%
+5% of rows             sender told what was lost     9.2      90.9%     1.3%   72%    4.5%   56%
+20% of rows            sender never told             9.1      80.1%     2.1%   41%   12.5%   32%
+20% of rows            sender told what was lost     9.6      82.2%     3.4%   57%   12.4%   35%
+1 s cut, three times   sender never told             9.1      88.7%     1.1%   81%    5.8%   94%
+1 s cut, three times   sender told what was lost     9.9      91.7%     1.1%   81%    5.8%   94%

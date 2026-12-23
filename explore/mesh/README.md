@@ -2,7 +2,8 @@
 
 **Status: open.** Started 2026-12-13. Findings 1 to 4 use a made-up room, simulated
 on my Mac. The rest use a real lidar scan. In findings 8 and 10 the FPGA moves the
-points into place, and in finding 12 it works them out from raw depth.
+points into place, and in finding 12 it works them out from raw depth. Findings 13 and 14
+simulate on my Mac what the FPGA would send.
 
 **Question:** can one depth frame become a recognizable 3D mesh using the number
 format the 4x4 array already has, and what does that ask of the hardware around it?
@@ -25,6 +26,8 @@ Needs NumPy and Pillow. Full printed output is in [results.txt](results.txt).
     python3 explore/mesh/lidar_room_check.py   # the room against the laser scanner
     python3 explore/mesh/lidar_depth_format.py # number formats for doing depth on the FPGA
     python3 explore/mesh/lidar_depth_fpga.py   # the room from raw depth on the board, 81 s
+    python3 explore/mesh/lidar_changes.py      # send only what changed: cube sizes and message sizes
+    python3 explore/mesh/lidar_moves.py        # the same with a box that moves, and lost messages
 
 The lidar scripts need one scan from Apple's
 [ARKitScenes](https://github.com/apple/ARKitScenes), about 110 MB. I don't
@@ -34,7 +37,8 @@ redistribute it. From its `raw/Validation/45261179` folder, put `lowres_depth.zi
 data. `lidar_fpga.py` and `lidar_room_fpga.py` also need the array loaded on a ULX3S
 (`bash boards/ulx3s/array_uart.sh --load`), and `lidar_depth_fpga.py` needs the depth design
 (`bash boards/ulx3s/depth_uart.sh --load`). The `room` and `depth` scripts need scikit-image
-and SciPy. Run `lidar_room.py` before the others.
+and SciPy. So do `lidar_changes.py` and `lidar_moves.py`, and the second also needs Numba. Run
+`lidar_room.py` before the others.
 
 ## What I found
 
@@ -210,6 +214,65 @@ It is faster because the Mac sends 2 bytes per point instead of 16, and gets 6 b
 of 16. A cell with no reading comes back marked as missing. This scan has none, so I tested
 that with made-up frames.
 
+**13. Sending only what changed fits the link, but only with a smaller message.** Simulated on
+the Mac, not built. I replayed the scan at 10 frames a second, 354 frames. The link carries about
+10 KB a frame at that rate and a full frame of points is 115 KB. The room is split into cubes,
+and the sender sends a cube until it has been sent in a few frames, then stays quiet about it.
+
+A point costs 6 bytes as coordinates. The smaller message is one bit per pixel saying whether it
+was sent, plus its 2-byte depth. The receiver then has to work out those points itself.
+
+| Rule | Points skipped | As coordinates | Bitmap and depth | Room still there |
+|---|---|---|---|---|
+| 5 cm cubes, 3 frames | 89.6% | 12.0 KB | 6.4 KB | 60.8% |
+| 5 cm cubes, 5 frames | 83.0% | 19.6 KB | 8.9 KB | 87.8% |
+| 5 cm cubes, 10 frames | 67.6% | 37.3 KB | 14.8 KB | 96.9% |
+| 2 cm cubes, 3 frames | 80.9% | 22.0 KB | 9.7 KB | 93.2% |
+| Everything, 5 frames a second | | | | 90.2% |
+
+"Still there" is the share of the room built from every point that has a surface within 2 cm. The
+best rule that fits as coordinates kept 53%. I picked 2 cm cubes and 3 frames. That room is a
+median 1.68 mm from the full one. It needs 2 bits a cube, 3.4 MB for a 6 x 6 x 3 m room, so it has
+to go in the board's external memory.
+
+These figures leave out points near edges and points the lidar is unsure of. With those included the
+message grows to 11.8 KB, and with the recorded positions instead of the corrected ones to 10.4 KB.
+Neither fits.
+
+**14. The room recovers when something moves, once the sender looks through old surfaces.** Also
+simulated. Nothing moves in the scan, so I put a made-up 25 cm box in it, with about 5 mm of error,
+and moved it from one spot to another after frame 141. Then I did it the other way round. With
+finding 13's rule over a third of the old box stays behind, because the sender never mentions a cube
+again.
+
+The new rule: when a reading ends at least 10 cm behind a cube marked full, send that reading. After
+5 such frames with no surface in the cube, mark it empty. The receiver switches to new readings once 2
+in a row disagree with what it has. The bitmap now leaves out groups of 8 pixels with nothing sent.
+
+| Rule | KB a frame | Old box left | New box there | Room there, nothing moving |
+|---|---|---|---|---|
+| Finding 13 | 8.5 | 38.3% and 37.9% | 81.0% and 94.5% | 92.6% |
+| With looking through | 9.1 to 9.2 | 1.1% and 5.8% | 81.1% and 94.5% | 94.1% |
+
+The two box figures are the two directions. Without the packed bitmap the new rule needs 10.3 KB.
+At its worst it runs 2.7 s late. Counting the looks takes 3 more bits a cube, so the memory for a
+6 x 6 x 3 m room grows from 3.4 to 8.4 MB.
+
+Then I lost messages at random, one row of the image each:
+
+| Lost | Room there, nothing moving | New box there |
+|---|---|---|
+| Nothing | 94.1% | 81% and 95% |
+| 1% of rows | 93.4% | 82% and 86% |
+| 5% of rows | 90.6% | 71% and 54% |
+| 20% of rows | 80.1% | 41% and 32% |
+| Everything for 1 s, three times | 88.7% | 81% and 94% |
+
+Telling the sender what was lost, so it doesn't count those readings, brings the 1 s cuts back to
+91.7%. For scattered rows it does little: 5% goes from 90.6% to 90.9%. A cube is counted
+if any of its points arrive. Sending the exact lost rows again should fix that. I haven't
+tested it.
+
 ## What this means for the design
 
 Decided:
@@ -227,6 +290,7 @@ Where the results point, not final while this is open:
 | Averaging frames | Leave out | It should smear when anything moves, which I have not tested | Surfaces are still too rough with a still sensor |
 | Joining frames | Correct the drift, then average into a grid | Finding 9, but see 11 | It is too slow or too big for the display board |
 | Joining points | Grid neighbors plus the gap rule | Finding 2 | A sensor that doesn't give a regular grid |
+| What to send | Only cubes that changed, as a bitmap and depth. Simulated only | Findings 13 and 14 | Live drift adds more traffic than the link has left |
 | Extra hardware | Depth-to-point step before the array, two multiplies per point. Built | Finding 12 | A lens whose rays are not a grid |
 
 **Estimated cost of one median, not synthesized:** about 1,000 to 1,500 LUTs, no
@@ -247,8 +311,11 @@ That is 1 to 2% of an LFE5U-85F's logic.
 - [ ] Does a simple hardware median still work with missing readings? Mine skips them.
       Filling each one with the last good reading is cheaper, but untested.
 - [ ] What does the median really cost once synthesized?
-- [ ] What link can carry frames live? At 1M baud one takes 1.17 s (finding 12). Sending only
-      what changed may help more than a faster link.
+- [ ] Can the link carry frames live? In simulation 1M baud is enough for 10 frames a second if
+      only what changed is sent (findings 13 and 14). Not built, and it can run 2.7 s late.
+- [ ] Does sending lost rows again bring the room back?
+- [ ] What does something that keeps moving do, such as a person? The box in finding 14 jumps once.
+- [ ] What does the FPGA use to drop points near edges? The simulation uses the Mac's filter.
 - [x] Does the RTL give the same points as the Python reference? Yes, on the board, for one
       real frame (finding 8) and for the whole room (findings 10 and 12).
 
@@ -268,3 +335,5 @@ the FPGA's points match the ones calculated here. The second half is done.
   2% too small.
 - **2026-12-22:** Moved the depth-to-point step onto the FPGA and ran all 69 frames from raw
   depth. Found that my room comparison was adding most of the gap in finding 10, and fixed it.
+- **2026-12-23:** Simulated sending only what changed. It fits the link at 10 frames a second with a
+  smaller message. Moving a box showed the first rule leaves old objects behind, so I changed it.
