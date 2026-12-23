@@ -174,18 +174,23 @@ def fuse(frames, poses, corners=None):
             total[idx] += d * w
             weight[idx] += w
             count[idx] += 1
+    return (*zero_level(total, weight, count, lo, shape, min(SEEN, len(frames))), shape)
+
+
+def zero_level(total, weight, count, lo, shape, need):
+    """Mesh the zero level of a grid of averaged distances."""
     sdf = np.where(weight > 0, total / np.maximum(weight, 1e-9), 1).reshape(shape)
     P, tri, _, _ = marching_cubes(sdf, 0)
     # Keep a triangle only if all eight corners of its cube were measured. Otherwise the
     # edge of what was seen turns into a false surface.
-    seen = (count >= min(SEEN, len(frames))).reshape(shape)
+    seen = (count >= need).reshape(shape)
     whole = np.ones(shape - 1, bool)
     for c in np.ndindex(2, 2, 2):
         whole &= seen[tuple(slice(o, n - 1 + o) for o, n in zip(c, shape))]
     cube = np.minimum(P[tri].mean(1).astype(int), shape - 2)
     tri = tri[whole[tuple(cube.T)]]
     used, tri = np.unique(tri, return_inverse=True)
-    return P[used] * VOXEL + lo, tri.reshape(-1, 3), shape
+    return P[used] * VOXEL + lo, tri.reshape(-1, 3)
 
 
 def level(P):
