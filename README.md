@@ -14,7 +14,7 @@ silicon.
 
 | Path | Contents |
 |---|---|
-| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper), `tile_host.sv` (runs tiles from a byte stream), `array_timer.sv` (times the array on the chip), UART and FIFO |
+| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper), `tile_host.sv` (runs tiles from a byte stream), `depth_points.sv` (turns depth readings into 3D points), `depth_host.sv` (runs it from a byte stream), `array_timer.sv` (times the array on the chip), UART and FIFO |
 | `tb/` | cocotb testbenches per block, `sim.mk`, Linux tool shims |
 | `golden/` | NumPy reference models |
 | `boards/ulx3s/` | Board designs, pin files, build scripts, the checks that run against the board, and their reports |
@@ -227,6 +227,27 @@ bash boards/ulx3s/array_uart.sh --load   # SRAM only, gone at power-off
 ```
 
 `array_check.py` runs every row but the last.
+
+### From raw depth
+
+A depth sensor gives one distance per cell, not a point. `depth_points` works out the
+point with two multiplies, then the array moves it into place. The Mac sends the lens
+slopes and the sensor's position once per frame, then only distances.
+
+| Check | Result |
+|---|---|
+| Five random frames, 96,000 points, 11% missing or too far | all bit-exact, unusable ones marked |
+| The same 69 lidar frames, 1,324,800 points | all bit-exact, 0.62 mm worst error |
+| Damaged row or damaged pose | refused |
+| Time per 160x120 frame | 1.17 s, against 3.2 s with points from the Mac |
+
+It uses 14 multipliers and about 3% of the 85F's logic, at 25 MHz. The serial link
+still sets the time.
+
+```bash
+bash boards/ulx3s/depth_uart.sh --load   # SRAM only
+.venv/bin/python boards/ulx3s/depth_check.py
+```
 
 ### Speed
 

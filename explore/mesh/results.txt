@@ -117,8 +117,9 @@ mesh: 36750 triangles, picture identical to the one from the Mac's points: True
 points from the board that differ from the reference: 0
 largest error against floating point: 0.89 mm
 Points moved by the Mac, floating point: 73646 triangles in the bathroom
-Points moved by the FPGA, 16-bit: 73610 triangles in the bathroom
-distance between the two rooms: median 0.06 mm, 90% 0.19 mm, 99% 1.12 mm
+Points moved by the FPGA, 16-bit: 73605 triangles in the bathroom
+distance between the two rooms: median 0.05 mm, 90% 0.13 mm, 99% 0.25 mm
+(last two lines redone 2026-12-22 from the saved board output, with one grid for both rooms)
 
 == lidar_room_check.py
 basin end: 30 laser frames, which agree to 0.61 mm. The lidar reads 15 mm short here. 16% of the lidar room has a laser surface
@@ -131,3 +132,21 @@ shower end: 27 laser frames, which agree to 0.90 mm. The lidar reads 21 mm short
   drift corrected                      median  7.9 mm  90%  23.8 mm  size  -1.6%
   and 15 mm added to every reading     median  6.8 mm  90%  20.5 mm  size  -1.1%
   planted error: drift corrected, +1%  median  5.9 mm  90%  17.8 mm  size  -0.7%
+
+== lidar_depth_format.py
+69 frames of 160x120, depth to 5.83 m, steepest ray 0.609
+format                           reach   error max  median   bound   tilt median   90%   widest sum
+now: points from the Mac, 32 bit  32.0 m    0.89 mm  0.39 mm              2.20 deg  6.74 deg  27 bits
+1 mm steps, 16 bit rays           32.8 m    1.17 mm  0.49 mm  1.66 mm     4.07 deg 11.83 deg  27 bits
+0.5 mm steps, 12 bit rays         16.4 m    1.11 mm  0.26 mm  1.95 mm     2.12 deg  5.95 deg  28 bits
+0.5 mm steps, 14 bit rays         16.4 m    0.67 mm  0.25 mm  1.26 mm     2.07 deg  5.89 deg  28 bits
+0.5 mm steps, 16 bit rays         16.4 m    0.62 mm  0.25 mm  1.09 mm     2.06 deg  5.89 deg  28 bits
+0.25 mm steps, 16 bit rays         8.2 m    0.39 mm  0.13 mm  0.80 mm     1.04 deg  2.93 deg  29 bits
+room from 0.5 mm steps against floating point: 73676 and 73646 triangles, surfaces 0.02 mm apart (median), 99% within 0.13 mm
+
+== lidar_depth_fpga.py
+69 frames of 160x120, 1324800 points, 81.0 s over serial, 1.17 s per frame, slowest 1.17 s
+points from the board that differ from the reference: 0
+largest error against floating point: 0.62 mm
+room from the board: 73676 triangles, from floating point: 73646
+distance between the two rooms: median 0.02 mm, 99% 0.13 mm

@@ -19,7 +19,7 @@ from scipy.spatial import cKDTree
 
 from lidar_fpga import FMT, H, W, run_on_board
 from lidar_mesh import cells, normals, to_points
-from lidar_room import AT, EYE, Frame, fuse, look_inside, main_piece
+from lidar_room import AT, EYE, Frame, box, fuse, look_inside, main_piece
 from lidar_scan import Scan
 from room_mesh import OUT, label
 from transform_ref import dequantize, quantize_points, quantize_transform, transform_exact, transform_fixed
@@ -88,9 +88,12 @@ def main():
     frames = [Frame(scan, t) for t in times]
     look = dict(eye=np.array(EYE), at=np.array(AT), tint=(-1.6, 1.4))
     sheet, rooms = Image.new("RGB", (2060, 600), (255, 255, 255)), []
+    corners = None
     for i, (world, text) in enumerate(((exact, "1. Points moved by the Mac, floating point"),
                                        (board, "2. Points moved by the FPGA, 16-bit"))):
-        P, tri, _ = fuse([small_frame(f, w, T) for f, w, T in zip(frames, world, poses)], poses)
+        small = [small_frame(f, w, T) for f, w, T in zip(frames, world, poses)]
+        corners = corners or box(small, poses)          # one grid for both rooms
+        P, tri, _ = fuse(small, poses, corners)
         tri = main_piece(P, tri)
         used, tri = np.unique(tri, return_inverse=True)
         rooms.append((P[used], tri.reshape(-1, 3)))
