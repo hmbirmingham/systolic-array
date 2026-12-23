@@ -1191,3 +1191,49 @@ pose would give points that look plausible and are wrong.
 A real sensor. The distances come from a file, already processed by Apple, and this scan
 has no missing readings. The link is still far from live. The poses are worked out on the
 Mac from the whole scan.
+
+## 2026-12-23: sending only what changed
+
+No RTL. The link is what keeps the room from being live: a frame of points is 115 KB, and at 10
+frames a second there is room for 10. I simulated an FPGA that remembers what it has
+sent and stays quiet about it, on 354 frames of the real scan. It fits, at 9.1 KB a frame. The
+tables are findings 13 and 14 in [`explore/mesh`](../explore/mesh/README.md).
+
+### What I measured
+
+All simulated on the Mac.
+
+    everything, bitmap and depth             34.0 KB a frame
+    first rule                                9.7 KB, 93.2% of the room there
+    final rule, nothing moving                9.1 KB, 94.1% of the room there
+    old box left after it moves               1.1% and 5.8%, was 38.3% and 37.9%
+    new box there                            81.1% and 94.5%
+    latest the link runs                      2.7 s
+
+### What broke
+
+Skipping points was not enough. I built the room for six rules that fitted as coordinates, and the
+best kept 53%. Sending 2 bytes of depth instead of 6 of coordinates is what made it fit.
+
+I expected counting points per cube to beat counting frames, because a cube at the edge of the view
+uses up a frame on a few points. It was worse at the same traffic. At 9.2 to 9.3 KB it kept about 82%
+of the room, against 88% at 8.9 KB for counting frames. I dropped it, so it is not in the script.
+
+My first moving-box rule failed twice. The sender stopped looking through a cube before the
+receiver was convinced, so up to a third of the old box stayed. Then the receiver threw away a
+reading while making up its mind, and was left with two where it needs three. In one direction only
+10.4% of the new box showed up. Now it holds those readings and keeps them.
+
+### What I had to decide
+
+2 cm cubes, sent in 3 frames. 5 cm cubes with 5 frames need less traffic, and their 324 KB is less
+than the chip's 468 KB of block RAM, but they keep 88% of the room instead of 93%.
+
+The receiver does some of the point arithmetic again. The FPGA still has to work out every point to
+know which cube it is in.
+
+### Not covered
+
+The FPGA: the cube memory needs the board's external memory, which I have not used yet. Live drift,
+which adds traffic. Something that keeps moving. Sending lost rows again. The 2.7 s is too late
+for warning about an obstacle, so that would have to be decided on the FPGA and sent first.
