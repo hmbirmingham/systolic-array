@@ -136,10 +136,19 @@ def agreement(frames, poses, pairs):
     return len(got), np.median(d), np.percentile(d, 90)
 
 
-def fuse(frames, poses):
-    """Average signed distance to the surface in a grid of voxels, then mesh the zero level."""
+def box(frames, poses):
+    """Opposite corners of the space the frames cover."""
     cloud = np.concatenate([f.p[f.good] @ T[:3, :3].T + T[:3, 3] for f, T in zip(frames, poses)])
-    lo, hi = np.percentile(cloud, .1, 0) - .1, np.percentile(cloud, 99.9, 0) + .1
+    return np.percentile(cloud, .1, 0) - .1, np.percentile(cloud, 99.9, 0) + .1
+
+
+def fuse(frames, poses, corners=None):
+    """Average signed distance to the surface in a grid of voxels, then mesh the zero level.
+
+    Pass the same `corners` to compare two rooms. A grid moved by a fraction of a
+    millimetre gives a slightly different mesh even for the same points.
+    """
+    lo, hi = corners or box(frames, poses)
     shape = np.ceil((hi - lo) / VOXEL).astype(int)
     grid = (np.stack(np.meshgrid(*map(np.arange, shape), indexing="ij"), -1).reshape(-1, 3) * VOXEL + lo).astype(np.float32)
     band = 4 * VOXEL

@@ -1007,6 +1007,7 @@ The room, through `explore/mesh/lidar_room_fpga.py`:
     time on the link                         223 s for 69 frames
     triangles, Mac against FPGA              73,646 and 73,610
     distance between the two surfaces        0.06 mm median, 99% within 1.12 mm
+                                             (mostly my comparison, see 2026-12-22)
 
 ### What broke
 
@@ -1130,3 +1131,63 @@ Heat, voltage, long runs and other boards: each clock ran for a few seconds. The
 stored tiles are random, so a rarer pattern could fail at a lower clock than 175 MHz.
 The tiles come from block RAM, so this is the array's own rate and not that of a system
 that has to bring points in from a sensor.
+
+## 2026-12-22: the FPGA starts from raw depth
+
+The board now turns lidar distances into points in the room. Before, the Mac worked out
+each point and the board only moved it into place. All 1,324,800 points of the 69 frames
+match the reference bit for bit, and a frame takes 1.17 s instead of 3.2 s.
+
+`rtl/depth_points.sv` does the arithmetic: two multiplies per point, then the array.
+`rtl/depth_host.sv` handles the messages. The Mac sends the lens slopes and the pose once
+per frame, then one row of distances at a time.
+
+### What I measured
+
+    points on the board                      1,324,800, all bit-exact
+    time on the link                         81 s for 69 frames, 1.17 s each
+    largest error against floating point     0.62 mm
+    room against the floating-point one      0.02 mm median, 99% within 0.13 mm
+    random frames with missing readings      96,000 points, all bit-exact, 10,477 marked
+
+    MULT18X18D       14 / 156
+    DP16KD            3 / 208
+    TRELLIS_FF     1884 / 83640
+    TRELLIS_COMB   2959 / 83640
+    Fmax           59.7 MHz estimated, running at 25
+
+In simulation four points take 60 clocks, and 24 of those are sending bytes. That puts a
+frame at about 12 ms without the link. I have not measured that on the board.
+
+### What broke
+
+The room comparison. Points with a smaller error gave a room that looked further from the
+floating-point one, 2.13 mm against 1.12. Each room's grid starts at a corner worked out
+from its own points, so the two grids sat a fraction of a millimetre apart. Moving the
+grid 0.25 mm with identical points gave 2.47 mm. With one grid for both rooms the new
+format gives 0.13 mm and the old one 0.25 mm. So the 1.12 mm in my 2026-12-21 entry was
+mostly the comparison, and it made the FPGA look worse than it is.
+
+The tests passed first time, so I planted 25 bugs. They missed two. Both were limits off
+by one, because no test reached exactly 32,768. I added tests at those values and four
+similar bugs, and all 29 are now caught.
+
+### What I had to decide
+
+Half-millimetre steps. The lidar reports whole millimetres, so a shift is enough. The
+reach is 16.4 m. Quarter steps are more accurate but stop at 8.2 m.
+
+A missing reading comes back as -32768 in all three coordinates. The sensor sends a zero,
+and without a marker that becomes a point at the sensor's own position.
+
+One row at a time. A reply is three times the size of its request, so a whole frame sent
+at once would overflow the board's queue.
+
+A new lens or pose makes the old one unusable until its checksum passes. Half of a new
+pose would give points that look plausible and are wrong.
+
+### Not covered
+
+A real sensor. The distances come from a file, already processed by Apple, and this scan
+has no missing readings. The link is still far from live. The poses are worked out on the
+Mac from the whole scan.
