@@ -208,3 +208,34 @@ look through, with lost messages                    still scene           a to b
 20% of rows            sender told what was lost     9.6      82.2%     3.4%   57%   12.4%   35%
 1 s cut, three times   sender never told             9.1      88.7%     1.1%   81%    5.8%   94%
 1 s cut, three times   sender told what was lost     9.9      91.7%     1.1%   81%    5.8%   94%
+
+== lidar_changes_fpga.py
+354 frames. Room: 6.1 x 4.7 x 3.4 m
+
+scene   sender                     packed KB   late   room there  extra  old box left  new box there
+still   first simulation              9.10    2.7 s     94.1%    0.9%
+still   5.1 x 5.1 x 5.1 m             9.00    2.6 s     93.8%    1.1%
+still   10.2 x 5.1 x 2.6 m            9.00    2.6 s     93.8%    1.1%
+still   roomy                         9.00    2.6 s     93.8%    1.1%
+a to b  first simulation              9.16    2.7 s     93.8%    1.1%         1.1%         81.1%
+a to b  5.1 x 5.1 x 5.1 m             9.07    2.6 s     93.5%    1.2%         1.1%         80.9%
+a to b  10.2 x 5.1 x 2.6 m            9.07    2.6 s     93.5%    1.2%         1.1%         80.9%
+a to b  roomy                         9.07    2.6 s     93.5%    1.2%         1.1%         80.9%
+b to a  first simulation              9.15    2.7 s     94.0%    1.2%         5.8%         94.5%
+b to a  5.1 x 5.1 x 5.1 m             9.05    2.6 s     93.7%    1.3%         5.3%         94.5%
+b to a  10.2 x 5.1 x 2.6 m            9.05    2.6 s     93.7%    1.3%         5.3%         94.5%
+b to a  roomy                         9.05    2.6 s     93.7%    1.3%         5.3%         94.5%
+
+looking through, a frame     steps    memory reads   writes
+mean                        775491          30504      231
+most                       1301335          83911     1213
+
+== lidar_changes_board.py
+erased in 2.04 s
+354 frames of 160x120, 0.52 s each over serial
+differences from the reference: 0 in 6,796,800 readings
+sent 9.07 KB a frame, most 36.3
+on the board, ms a frame      mean    most
+points and their cubes         7.7     8.1
+looking through               25.9    41.6
+both                          33.7    49.4
