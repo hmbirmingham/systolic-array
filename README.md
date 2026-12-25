@@ -14,12 +14,12 @@ silicon.
 
 | Path | Contents |
 |---|---|
-| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper), `tile_host.sv` (runs tiles from a byte stream), `depth_points.sv` (turns depth readings into 3D points), `depth_host.sv` (runs it from a byte stream), `array_timer.sv` (times the array on the chip), UART and FIFO |
+| `rtl/` | `pe.sv` (MAC cell), `systolic_4x4.sv` (the array), `systolic_4x4_top.sv` (readout wrapper), `tile_host.sv` (runs tiles from a byte stream), `depth_points.sv` (turns depth readings into 3D points), `depth_host.sv` (runs it from a byte stream), `array_timer.sv` (times the array on the chip), `sdram.sv` (external memory), `change_points.sv` (picks the readings worth sending), UART and FIFO |
 | `tb/` | cocotb testbenches per block, `sim.mk`, Linux tool shims |
 | `golden/` | NumPy reference models |
 | `boards/ulx3s/` | Board designs, pin files, build scripts, the checks that run against the board, and their reports |
 | `synth/` | `run.sh` (Yosys cell counts, then place and route), `pnr.sh`, the ECP5 constraint file, and the committed reports |
-| `docs/` | `BUILD_LOG.md`, architecture decision records |
+| `docs/` | `BUILD_LOG.md`, [`STAGES.md`](docs/STAGES.md) (the board designs compared), architecture decision records |
 
 ## Design
 
@@ -248,6 +248,14 @@ still sets the time.
 bash boards/ulx3s/depth_uart.sh --load   # SRAM only
 .venv/bin/python boards/ulx3s/depth_check.py
 ```
+
+### Only what changed
+
+`change_points` keeps a record of the room in the board's external memory and picks the
+readings that add something. Over 354 real frames its answer is 9.1 KB a frame instead of
+115, every choice matches the reference, and it takes 34 ms a frame at 50 MHz.
+[`docs/STAGES.md`](docs/STAGES.md) compares all the board designs and lists what is still
+missing.
 
 ### Speed
 

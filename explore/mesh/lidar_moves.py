@@ -197,6 +197,11 @@ def on_box(room, spot):
     return np.linalg.norm(a[near], axis=1).sum() / 2
 
 
+def box_share(got, was, full, old, new):
+    """How much of the old box is still in the room, and how much of the new one is there."""
+    return on_box(got[0], old) / on_box(was, old), on_box(got[0], new) / on_box(full, new)
+
+
 def scenes():
     scan = Scan()
     saved = OUT / "data" / scan.scan / "room.npz"
@@ -211,7 +216,7 @@ def scenes():
 
     def scene(first, then):
         rng = np.random.default_rng(1)
-        s = SimpleNamespace(poses=poses, points=[], good=[], k=[], corners=corners, moved=moved, times=times)
+        s = SimpleNamespace(poses=poses, points=[], good=[], asked=[], k=[], corners=corners, moved=moved, times=times)
         for f, t in enumerate(times):
             k = scan.intrinsics(t)
             sx, sy = slopes(k, v, u)
@@ -219,10 +224,11 @@ def scenes():
             depth, good, spot = raw[f], trust[f], first if f < moved else then
             if spot is not None:
                 depth, good = add_box(depth, good, rays, poses[f], spot, rng)
-            p = depth_to_world(depth.reshape(H, W), quantize_rays(sx, FMT), quantize_rays(sy, FMT),
-                               *quantize_pose(poses[f], FMT), FMT)
+            lens = quantize_rays(sx, FMT), quantize_rays(sy, FMT), *quantize_pose(poses[f], FMT)
+            p = depth_to_world(depth.reshape(H, W), *lens, FMT)
             s.points.append(p.astype(np.int64))
             s.good.append(good & (p != MISSING).all(0))
+            s.asked.append((np.where(s.good[-1], depth, 0).reshape(H, W), *lens))      # what the FPGA would get
             fx, fy, cx, cy = k
             s.k.append(np.array([fx * W / 256, fy * H / 192, (cx + .5) * W / 256 - .5, (cy + .5) * H / 192 - .5]))
         every = np.concatenate([p[:, g] for p, g in zip(s.points, s.good)], 1)
@@ -272,9 +278,7 @@ def main():
 
     def box_left(key, name):
         old, new, truth = moves[name]
-        was, full = got[name, "everything"][1], got[truth, "truth"][0]
-        room = got[key][0]
-        return on_box(room, old) / on_box(was, old), on_box(room, new) / on_box(full, new)
+        return box_share(got[key], got[name, "everything"][1], got[truth, "truth"][0], old, new)
 
     moves = {"a to b": (*SPOTS, "only b"), "b to a": (*SPOTS[::-1], "only a")}
     print(f"{len(s['still'].poses)} frames, box moved after frame {s['still'].moved}, link carries {LINK / RATE / 1000:.0f} KB a frame\n")
