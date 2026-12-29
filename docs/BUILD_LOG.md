@@ -1237,3 +1237,12 @@ know which cube it is in.
 The FPGA: the cube memory needs the board's external memory, which I have not used yet. Live drift,
 which adds traffic. Something that keeps moving. Sending lost rows again. The 2.7 s is too late
 for warning about an obstacle, so that would have to be decided on the FPGA and sent first.
+
+## 2026-12-25: external memory, and only what changed on the FPGA
+
+The board's 32 MB memory works at 50 MHz, and the change-only rule now runs on the FPGA with
+its record of the room in there. Over 354 real frames all 6,796,800 decisions match the
+reference. An answer is 9.1 KB a frame, and the FPGA needs 34 ms for a frame, 49 at worst.
+
+This is one entry for both. The figures, what broke and the flags for the next stages are in
+[`STAGES.md`](STAGES.md), next to the earlier designs.

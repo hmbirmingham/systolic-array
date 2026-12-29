@@ -3,7 +3,7 @@
 **Status: open.** Started 2026-12-13. Findings 1 to 4 use a made-up room, simulated
 on my Mac. The rest use a real lidar scan. In findings 8 and 10 the FPGA moves the
 points into place, and in finding 12 it works them out from raw depth. Findings 13 and 14
-simulate on my Mac what the FPGA would send.
+simulate on my Mac what the FPGA would send, and [`docs/STAGES.md`](../../docs/STAGES.md) has the built version.
 
 **Question:** can one depth frame become a recognizable 3D mesh using the number
 format the 4x4 array already has, and what does that ask of the hardware around it?
@@ -28,6 +28,8 @@ Needs NumPy and Pillow. Full printed output is in [results.txt](results.txt).
     python3 explore/mesh/lidar_depth_fpga.py   # the room from raw depth on the board, 81 s
     python3 explore/mesh/lidar_changes.py      # send only what changed: cube sizes and message sizes
     python3 explore/mesh/lidar_moves.py        # the same with a box that moves, and lost messages
+    python3 explore/mesh/lidar_changes_fpga.py # the rule as the FPGA runs it, against the first one
+    python3 explore/mesh/lidar_changes_board.py # the same rule on the board, about 4 minutes
 
 The lidar scripts need one scan from Apple's
 [ARKitScenes](https://github.com/apple/ARKitScenes), about 110 MB. I don't
@@ -36,8 +38,10 @@ redistribute it. From its `raw/Validation/45261179` folder, put `lowres_depth.zi
 `lowres_wide.traj` in `explore/mesh/data/45261179/`. Apple's licence applies to the
 data. `lidar_fpga.py` and `lidar_room_fpga.py` also need the array loaded on a ULX3S
 (`bash boards/ulx3s/array_uart.sh --load`), and `lidar_depth_fpga.py` needs the depth design
-(`bash boards/ulx3s/depth_uart.sh --load`). The `room` and `depth` scripts need scikit-image
-and SciPy. So do `lidar_changes.py` and `lidar_moves.py`, and the second also needs Numba. Run
+(`bash boards/ulx3s/depth_uart.sh --load`), and `lidar_changes_board.py` the change-only one
+(`bash boards/ulx3s/change_uart.sh --load`). The `room` and `depth` scripts need scikit-image
+and SciPy. So do the scripts named `lidar_changes` and `lidar_moves.py`. All but
+`lidar_changes.py` also need Numba. Run
 `lidar_room.py` before the others.
 
 ## What I found
@@ -290,7 +294,7 @@ Where the results point, not final while this is open:
 | Averaging frames | Leave out | It should smear when anything moves, which I have not tested | Surfaces are still too rough with a still sensor |
 | Joining frames | Correct the drift, then average into a grid | Finding 9, but see 11 | It is too slow or too big for the display board |
 | Joining points | Grid neighbors plus the gap rule | Finding 2 | A sensor that doesn't give a regular grid |
-| What to send | Only cubes that changed, as a bitmap and depth. Simulated only | Findings 13 and 14 | Live drift adds more traffic than the link has left |
+| What to send | Only cubes that changed, as a bitmap and depth. Sender built, receiver simulated | Findings 13 and 14, [stages](../../docs/STAGES.md) | Live drift adds more traffic than the link has left |
 | Extra hardware | Depth-to-point step before the array, two multiplies per point. Built | Finding 12 | A lens whose rays are not a grid |
 
 **Estimated cost of one median, not synthesized:** about 1,000 to 1,500 LUTs, no
@@ -312,7 +316,8 @@ That is 1 to 2% of an LFE5U-85F's logic.
       Filling each one with the last good reading is cheaper, but untested.
 - [ ] What does the median really cost once synthesized?
 - [ ] Can the link carry frames live? In simulation 1M baud is enough for 10 frames a second if
-      only what changed is sent (findings 13 and 14). Not built, and it can run 2.7 s late.
+      only what changed is sent (findings 13 and 14). The sender is built and its answers fit. It can
+      run 2.6 s late, and nothing receives it live yet.
 - [ ] Does sending lost rows again bring the room back?
 - [ ] What does something that keeps moving do, such as a person? The box in finding 14 jumps once.
 - [ ] What does the FPGA use to drop points near edges? The simulation uses the Mac's filter.
@@ -337,3 +342,5 @@ the FPGA's points match the ones calculated here. The second half is done.
   depth. Found that my room comparison was adding most of the gap in finding 10, and fixed it.
 - **2026-12-23:** Simulated sending only what changed. It fits the link at 10 frames a second with a
   smaller message. Moving a box showed the first rule leaves old objects behind, so I changed it.
+- **2026-12-25:** Built that rule on the FPGA, with the record of the room in external memory. All
+  354 frames match the reference.
